@@ -1,0 +1,36 @@
+{
+  "model": "void_weaver_analytics",
+  "view": "cloud_latency_surface",
+  "fields": [
+    "cloud_latency_surface.qps_load_k",
+    "cloud_latency_surface.concurrency_threads",
+    "cloud_latency_surface.scaling_regime",
+    "cloud_latency_surface.avg_p99_latency_ms",
+    "cloud_latency_surface.avg_throughput_krps",
+    "cloud_latency_surface.avg_error_rate_pct",
+    "cloud_latency_surface.avg_cost_per_m_req_usd"
+  ],
+  "sorts": [
+    "cloud_latency_surface.qps_load_k asc",
+    "cloud_latency_surface.concurrency_threads asc"
+  ],
+  "limit": "500",
+  "vis_config": {
+    "type": "echarts_3d_surface_terrain",
+    "displayMode": "surface_wireframe",
+    "showWireframe": true,
+    "shadingMode": "lambert",
+    "cameraPreset": "isometric",
+    "autoRotate": false,
+    "showColorBar": true,
+    "showAxisGrid": true,
+    "hudMode": "hidden",
+    "colorTheme": "publication_light",
+    "colorRamp": "spectral_terrain",
+    "surfaceOpacity": "0.96",
+    "boxDepthRatio": "1.0",
+    "zScaleRatio": "0.58",
+    "valueFormat": "auto",
+    "fontScale": "standard"
+  }
+}

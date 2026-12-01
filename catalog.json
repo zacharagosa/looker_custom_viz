@@ -2622,5 +2622,45 @@
     "geometry": "Ternary / Simplex",
     "industry": "Cloud FinOps",
     "looker_demo_url": "/explore/multicloud_focus_finops/focus_unified_billing?fields=focus_unified_billing.charge_period_start_week,focus_unified_billing.service_category,focus_unified_billing.provider_name,focus_unified_billing.total_effective_cost,focus_unified_billing.count&pivots=focus_unified_billing.provider_name&sorts=focus_unified_billing.charge_period_start_week+asc,focus_unified_billing.service_category+asc&limit=500&vis=%7B%22type%22%3A%22ternary_composition_simplex%22%2C%22displayMode%22%3A%22scatter_contours%22%2C%22showDensityContours%22%3Atrue%2C%22contourBandwidth%22%3A%22medium%22%2C%22showClusterHulls%22%3Afalse%2C%22showCentroidGuide%22%3Atrue%2C%22gridStep%22%3A%2220%22%2C%22labelDensity%22%3A%22centroids%22%2C%22showLegend%22%3Atrue%2C%22hudMode%22%3A%22hidden%22%2C%22colorTheme%22%3A%22publication_light%22%2C%22colorPalette%22%3A%22google_enterprise%22%2C%22pointRadius%22%3A5%2C%22pointOpacity%22%3A0.78%2C%22valueFormat%22%3A%22currency%22%2C%22fontScale%22%3A%22standard%22%7D&origin=share-expanded&toggle=vis"
+  },
+  {
+    "id": "echarts_3d_surface_terrain",
+    "name": "Interactive 3D Surface & Volatility Terrain (ECharts GL)",
+    "date_added": "2026-12-01",
+    "library": "Apache ECharts 5 + ECharts-GL",
+    "category": "Statistical & Multivariate",
+    "description": "Interactive rotatable WebGL 3D continuous topographic surface, volumetric 3D pillar matrix, and isometric point cloud for cloud latency-vs-load-vs-concurrency terrains, option volatility smiles, and multivariate response surfaces with optional 4th-dimension color mapping and Looker drill-downs.",
+    "dependencies": [
+      "https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js",
+      "https://cdn.jsdelivr.net/npm/echarts-gl@2.0.9/dist/echarts-gl.min.js"
+    ],
+    "fields_required": {
+      "dimensions": "2 Dimensions (X-Axis and Y-Axis) OR 1 Dimension + 1 Pivot",
+      "measures": "1 to 2 Numeric Measures (Z-Axis Height + optional 4th Color Measure)"
+    },
+    "suggested_dataset": {
+      "model": "void_weaver_analytics",
+      "explore": "cloud_latency_surface",
+      "fields": [
+        "cloud_latency_surface.qps_load_k",
+        "cloud_latency_surface.concurrency_threads",
+        "cloud_latency_surface.scaling_regime",
+        "cloud_latency_surface.avg_p99_latency_ms",
+        "cloud_latency_surface.avg_throughput_krps",
+        "cloud_latency_surface.avg_error_rate_pct",
+        "cloud_latency_surface.avg_cost_per_m_req_usd"
+      ]
+    },
+    "deployed": true,
+    "instance_wide": true,
+    "screenshot": "visualizations/echarts_3d_surface_terrain/screenshot.png",
+    "options_upgraded": true,
+    "last_upgraded": "2026-12-01",
+    "private_demo": false,
+    "board_dashboard": "statistical_ml",
+    "board_tab": "Multivariate & Clustering",
+    "geometry": "3D WebGL Surface",
+    "industry": "Financial Services / Cloud Telemetry",
+    "looker_demo_url": "/explore/void_weaver_analytics/cloud_latency_surface?fields=cloud_latency_surface.qps_load_k,cloud_latency_surface.concurrency_threads,cloud_latency_surface.scaling_regime,cloud_latency_surface.avg_p99_latency_ms,cloud_latency_surface.avg_throughput_krps,cloud_latency_surface.avg_error_rate_pct,cloud_latency_surface.avg_cost_per_m_req_usd&sorts=cloud_latency_surface.qps_load_k+asc,cloud_latency_surface.concurrency_threads+asc&limit=500&vis=%7B%22type%22%3A%22echarts_3d_surface_terrain%22%2C%22displayMode%22%3A%22surface_wireframe%22%2C%22showWireframe%22%3Atrue%2C%22shadingMode%22%3A%22lambert%22%2C%22cameraPreset%22%3A%22isometric%22%2C%22autoRotate%22%3Afalse%2C%22showColorBar%22%3Atrue%2C%22showAxisGrid%22%3Atrue%2C%22hudMode%22%3A%22hidden%22%2C%22colorTheme%22%3A%22publication_light%22%2C%22colorRamp%22%3A%22spectral_terrain%22%2C%22surfaceOpacity%22%3A%220.96%22%2C%22boxDepthRatio%22%3A%221.0%22%2C%22zScaleRatio%22%3A%220.58%22%2C%22valueFormat%22%3A%22auto%22%2C%22fontScale%22%3A%22standard%22%7D&origin=share-expanded&toggle=vis"
   }
 ]
