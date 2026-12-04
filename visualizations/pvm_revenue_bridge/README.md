@@ -19,9 +19,9 @@ This custom visualization delivers a multi-modal, boardroom-grade financial walk
   - `Category PVM Decomposition (Grouped Contribution)`: Horizontal diverging bar breakdown showing individual Price, Volume, and Mix contributions for every product category or business unit.
   - `Mix & Price Elasticity Matrix (Quadrant Bubble)`: Strategic quadrant bubble chart plotting Price Change % (X) vs Volume Change % (Y) with bubble size proportional to Current Revenue, categorizing products into Strategic Elasticity quadrants.
   - `Sequential Variance Waterfall (Step-by-Step Walk)`: Step-by-step sequential waterfall walking from Base Revenue to Current Revenue category-by-category.
-- **Executive Bridge Scorecard HUD**:
-  - Real-time floating scorecard showing Base Revenue, Price Effect $, Volume Effect $, Mix Effect $, and Current Period Total Revenue with percentage contribution indicators.
-  - Includes interactive category search and filter bar.
+- **Chart-First Minimalist Layout**:
+  - Dedicates 92%+ of the viewport to the waterfall or analytical geometry by default (`hudMode: "none"`, `showSearch: false`), with an inline period-walk badge and opt-in `Compact Metric Strip` or `Full Scorecard HUD` modes.
+  - Supports `Zero Baseline ($0)` or `Focused Bridge Range` Y-axis scaling, plus configurable benchmark reference lines (`dataset_mean`, `dataset_median`, `percentile_p90`, `fixed`).
 - **Dynamic Field-Role Mapping**:
   - Dynamically binds Category Dimension, Period/Date Dimension, Revenue/Spend Measure, and Volume/Units Measure via dropdown selectors without reordering Looker Explore queries.
 - **Enterprise Design & Themes**:
@@ -65,6 +65,7 @@ Organized into **2 clean tabs** (`Display` and `Style`):
 | `volumeMeasureOverride` | Select | Auto | Dynamic field mapping for Volume / Units Measure |
 | `basePeriodOverride` | String | `""` | Base period selection override (default: earliest period) |
 | `currentPeriodOverride` | String | `""` | Current period selection override (default: latest period) |
+| `yAxisBaseline` | Select | `Zero Baseline ($0)` | `zero`, `focused` |
 | `showConnectorLines` | Boolean | `true` | Show waterfall stepped connector lines |
 | `showVarianceBadges` | Boolean | `true` | Show delta $ and % variance badges above bars |
 | `targetCalculationMode` | Select | `None` | `none`, `dataset_mean`, `dataset_median`, `percentile_p90`, `fixed` |
@@ -73,11 +74,11 @@ Organized into **2 clean tabs** (`Display` and `Style`):
 | `sortBy` | Select | `Net Impact Descending` | `impact_desc`, `impact_asc`, `revenue_desc`, `alpha` |
 | `topNLimit` | Number | `8` | Top-N categories limit (remainder rolled to 'Other') |
 | `suppressZeroNull` | Boolean | `true` | Suppress zero/null revenue categories |
-| `hudMode` | Select | `Full Scorecard HUD` | `scorecard`, `compact_strip`, `none` |
+| `hudMode` | Select | `Hidden (Chart-First Default)` | `none`, `compact_strip`, `scorecard` |
 | `showDataLabels` | Select | `All Bar Values Visible` | `all`, `peaks_only`, `off` |
 | `customTitle` | String | `""` | Custom chart title override |
 | `customSubtitle` | String | `""` | Custom subtitle override |
-| `showSearch` | Boolean | `true` | Show category search and filter bar |
+| `showSearch` | Boolean | `false` | Show category search and filter bar |
 
 ### Style Tab
 | Option | Type | Default | Description |
