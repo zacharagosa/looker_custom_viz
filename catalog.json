@@ -2662,5 +2662,41 @@
     "geometry": "3D WebGL Surface",
     "industry": "Financial Services / Cloud Telemetry",
     "looker_demo_url": "/explore/void_weaver_analytics/cloud_latency_surface?fields=cloud_latency_surface.qps_load_k,cloud_latency_surface.concurrency_threads,cloud_latency_surface.scaling_regime,cloud_latency_surface.avg_p99_latency_ms,cloud_latency_surface.avg_throughput_krps,cloud_latency_surface.avg_error_rate_pct,cloud_latency_surface.avg_cost_per_m_req_usd&sorts=cloud_latency_surface.qps_load_k+asc,cloud_latency_surface.concurrency_threads+asc&limit=500&vis=%7B%22type%22%3A%22echarts_3d_surface_terrain%22%2C%22displayMode%22%3A%22surface_wireframe%22%2C%22showWireframe%22%3Atrue%2C%22shadingMode%22%3A%22lambert%22%2C%22cameraPreset%22%3A%22isometric%22%2C%22autoRotate%22%3Afalse%2C%22showColorBar%22%3Atrue%2C%22showAxisGrid%22%3Atrue%2C%22hudMode%22%3A%22hidden%22%2C%22colorTheme%22%3A%22publication_light%22%2C%22colorRamp%22%3A%22spectral_terrain%22%2C%22surfaceOpacity%22%3A%220.96%22%2C%22boxDepthRatio%22%3A%221.0%22%2C%22zScaleRatio%22%3A%220.58%22%2C%22valueFormat%22%3A%22auto%22%2C%22fontScale%22%3A%22standard%22%7D&origin=share-expanded&toggle=vis"
+  },
+  {
+    "id": "dorling_proportional_cartogram",
+    "name": "Dorling Proportional-Circle Geographic Cartogram",
+    "date_added": "2026-12-08",
+    "library": "D3.js v7 & TopoJSON",
+    "category": "Geospatial Intelligence",
+    "description": "Non-overlapping force-packed proportional circle and Demers square geographic cartogram anchored near true geographic centroids (US Albers & World Natural Earth) to eliminate land-area bias and highlight true economic or demographic weight.",
+    "dependencies": [
+      "https://d3js.org/d3.v7.min.js",
+      "https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"
+    ],
+    "fields_required": {
+      "dimensions": "1 State or Country Dimension (names, abbreviations, ISO2/3, or FIPS)",
+      "measures": "1 to 2 Numeric Measures (Circle Area Measure + optional Fill Color Measure)"
+    },
+    "suggested_dataset": {
+      "model": "thelook",
+      "explore": "order_items",
+      "fields": [
+        "users.state",
+        "order_items.total_sale_price",
+        "order_items.average_sale_price",
+        "order_items.order_count"
+      ]
+    },
+    "deployed": true,
+    "instance_wide": true,
+    "screenshot": "visualizations/dorling_proportional_cartogram/screenshot.png",
+    "options_upgraded": true,
+    "last_upgraded": "2026-12-08",
+    "private_demo": false,
+    "board_dashboard": "geospatial",
+    "geometry": "Geospatial Cartogram",
+    "industry": "Cross-Industry",
+    "looker_demo_url": "/explore/thelook/order_items?fields=users.state,order_items.total_sale_price,order_items.average_sale_price,order_items.order_count&f[users.country]=United+States&sorts=order_items.total_sale_price+desc&limit=100&vis=%7B%22type%22%3A%22dorling_proportional_cartogram%22%2C%22displayMode%22%3A%22dorling_circles%22%2C%22geoScope%22%3A%22auto%22%2C%22showBasemapGhost%22%3Atrue%2C%22showDisplacementTethers%22%3Atrue%2C%22labelMode%22%3A%22auto_fit%22%2C%22showLegend%22%3Atrue%2C%22hudMode%22%3A%22hidden%22%2C%22colorTheme%22%3A%22publication_light%22%2C%22colorScale%22%3A%22viridis_teal%22%2C%22scaleMode%22%3A%22quantile%22%2C%22circleScale%22%3A1.0%2C%22circlePadding%22%3A2%2C%22circleOpacity%22%3A0.9%2C%22sizeValueFormat%22%3A%22compact_currency%22%2C%22colorValueFormat%22%3A%22compact_currency%22%2C%22fontScale%22%3A%22standard%22%7D&origin=share-expanded&toggle=vis"
   }
 ]

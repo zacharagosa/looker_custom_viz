@@ -29,7 +29,7 @@
     "board_dashboard": "geospatial",
     "industry": "Cross-Industry",
     "why_distinct": "Replaces distorted tiny/huge land polygons with non-overlapping force-packed proportional circles anchored near geographic centroids, eliminating visual bias from low-population large states/countries.",
-    "status": "queued"
+    "status": "done"
   },
   {
     "id": "radial_edge_bundling_wheel",

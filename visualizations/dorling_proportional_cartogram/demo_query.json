@@ -1,0 +1,36 @@
+{
+  "model": "thelook",
+  "view": "order_items",
+  "fields": [
+    "users.state",
+    "order_items.total_sale_price",
+    "order_items.average_sale_price",
+    "order_items.order_count"
+  ],
+  "filters": {
+    "users.country": "United States"
+  },
+  "sorts": [
+    "order_items.total_sale_price desc"
+  ],
+  "limit": "100",
+  "vis_config": {
+    "type": "dorling_proportional_cartogram",
+    "displayMode": "dorling_circles",
+    "geoScope": "auto",
+    "showBasemapGhost": true,
+    "showDisplacementTethers": true,
+    "labelMode": "auto_fit",
+    "showLegend": true,
+    "hudMode": "hidden",
+    "colorTheme": "publication_light",
+    "colorScale": "viridis_teal",
+    "scaleMode": "quantile",
+    "circleScale": 1.0,
+    "circlePadding": 2,
+    "circleOpacity": 0.9,
+    "sizeValueFormat": "compact_currency",
+    "colorValueFormat": "compact_currency",
+    "fontScale": "standard"
+  }
+}

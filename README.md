@@ -1,6 +1,6 @@
 # Looker Custom Visualizations
 
-A curated, de-duplicated library of **69 production custom visualizations** for Google Cloud Looker, organized into 10 focused dashboards on a Looker Board and indexed in an interactive searchable catalog.
+A curated, de-duplicated library of **70 production custom visualizations** for Google Cloud Looker, organized into 10 focused dashboards on a Looker Board and indexed in an interactive searchable catalog.
 
 ---
 
@@ -13,7 +13,7 @@ A curated, de-duplicated library of **69 production custom visualizations** for 
 
 ---
 
-## 🎨 Active Visualization Library (69 Visualizations across 10 Focused Dashboards)
+## 🎨 Active Visualization Library (70 Visualizations across 10 Focused Dashboards)
 
 Every visualization uses a clean **2-tab option schema (`Display` and `Style`)**, dynamic query-driven field-role dropdowns (`registerOptions`), debounced `ResizeObserver` layout stability, and native Looker drill-down menu integration.
 
@@ -39,7 +39,7 @@ Every visualization uses a clean **2-tab option schema (`Display` and `Style`)**
 | [**Marimekko / Mosaic Market Matrix**](visualizations/marimekko_market_matrix/)<br>`marimekko_market_matrix` | Mosaic / Matrix | Media & Ad-Ops | D3.js v7 | [📸 View](visualizations/marimekko_market_matrix/screenshot.png) |
 | [**Slopegraph & Multi-Period Rank Comparison**](visualizations/slopegraph/)<br>`slopegraph` | Ranking / Trajectory | Gaming & Entertainment | D3.js v7 | [📸 View](visualizations/slopegraph/screenshot.png) |
 
-### Geospatial & Location Intelligence (5 Visualizations)
+### Geospatial & Location Intelligence (6 Visualizations)
 
 | Visualization | Geometry | Industry | Library | Preview |
 | :--- | :--- | :--- | :--- | :---: |
@@ -48,6 +48,7 @@ Every visualization uses a clean **2-tab option schema (`Display` and `Style`)**
 | [**Dual-Axis Multi-Layer Geospatial Map**](visualizations/multi_layer_geo_map/)<br>`multi_layer_geo_map` | Geospatial Map | Cross-Industry | D3.js v7 | [📸 View](visualizations/multi_layer_geo_map/screenshot.png) |
 | [**Geospatial Hexbin & Density Heatmap**](visualizations/hexbin_density_map/)<br>`hexbin_density_map` | Geospatial Map | Cross-Industry | D3.js v7 & TopoJSON | [📸 View](visualizations/hexbin_density_map/screenshot.png) |
 | [**Interactive World & Regional Choropleth Map**](visualizations/world_choropleth_map/)<br>`world_choropleth_map` | Geospatial Map | Cross-Industry | D3.js v7 & TopoJSON | [📸 View](visualizations/world_choropleth_map/screenshot.png) |
+| [**Dorling Proportional-Circle Geographic Cartogram**](visualizations/dorling_proportional_cartogram/)<br>`dorling_proportional_cartogram` | Geospatial Cartogram | Cross-Industry | D3.js v7 & TopoJSON | [📸 View](visualizations/dorling_proportional_cartogram/screenshot.png) |
 
 ### Flows, Networks & Hierarchies (8 Visualizations)
 
