@@ -11,10 +11,10 @@ Designed for **broadcast television networks & digital streaming services**, **c
 ## 🌟 Key Capabilities
 
 1. **Multi-Modal Analytical Layouts (`layoutMode`)**:
-   - **`euler_circles` (Proportional Euler / Venn Circles)**: Smooth, proportional circles representing each media network / platform with interactive physics-based placement optimizing pairwise overlap distances and co-viewing areas.
-   - **`overlap_matrix` (Co-Viewing & Affinity Grid)**: Symmetrical pairwise matrix displaying cross-platform audience duplication percentages, shared GRPs/ratings, and Jaccard co-viewing affinity indices.
-   - **`reach_composition` (Exclusive vs. Shared Reach Stack)**: Horizontal waterfall/stacked bar chart isolating 100% incremental exclusive audience vs. shared / duplicate audience across channels.
-   - **`demographic_affinity` (Demographic Split Bubbles)**: Multi-group bubble plot mapping audience reach and affinity concentration across age/gender demographic brackets.
+   - **`euler_circles` (Proportional Euler / Venn Circles)**: Area-proportional circles with truthful conditional overlap (overlapping networks attract proportionally to shared segment profile; disjoint networks enforce strict non-overlap separation), exact bounding-box viewport fitting, and adaptive internal/callout labels.
+   - **`overlap_matrix` (Co-Viewing & Affinity Grid)**: Responsive symmetrical pairwise matrix displaying segment profile affinity percentages, shared GRPs/ratings, and volume Jaccard indices with drill-down.
+   - **`reach_composition` (Exclusive vs. Shared Reach Stack)**: Horizontal bar chart isolating empirical exclusive segment reach vs. contested/overlapping reach across platforms with optional benchmark target reference line.
+   - **`demographic_affinity` (Demographic Split Bubbles)**: Empirical demographic x network bubble matrix mapping audience concentration across age/gender brackets with drill-down.
 
 2. **Clean 2-Section Configuration (`Display` & `Style`)**:
    - Adheres strictly to the 2-tab configuration standard (`Display` and `Style`), preventing Looker's Edit Viz modal tabs from crowding or wrapping.
@@ -27,8 +27,8 @@ Designed for **broadcast television networks & digital streaming services**, **c
    - High-performance O(N) client-side data summarization calculates network totals, demographic segments, and pairwise co-viewing intersections.
    - Dynamic **Top-N Limiter** with automatic **'(Other)'** rollup maintains optimal visual clarity and 60 FPS animation.
 
-5. **Executive Media KPI HUD & Native Looker Drill-Down**:
-   - Top banner scorecard summarizing Total Unduplicated Audience/GRPs, Average Overlap Rate %, Dominant Platform, Incremental Reach %, and Most Affine Pair.
+5. **Chart-First Minimalism & Native Looker Drill-Down**:
+   - Defaults to a clean, unobstructed canvas (`hudMode: "none"`, `showSearch: false`) giving 90%+ of the viewport to the visualization, with optional Compact Strip or Full Scorecard HUD modes.
    - Full support for Looker drill-down menus (`LookerCharts.Utils.openDrillMenu`).
 
 ---
@@ -59,15 +59,15 @@ Designed for **broadcast television networks & digital streaming services**, **c
 - **Fixed Benchmark Target Value (`fixedTargetValue`)**: Numeric target benchmark for variance indicators.
 - **Benchmark Reference Line Label (`referenceLineLabel`)**: Custom label for target badge (e.g. `Target GRPs`).
 - **Network / Platform Sort Order (`sortBy`)**: `reach_desc`, `reach_asc`, `overlap_desc`, `alpha`.
-- **Top-N Platforms Limit (`topNLimit`)**: Truncate graph to top 3, 4, 5, 6, 8, or All platforms.
-- **Bundle Remainder into 'Other' (`bundleOther`)**: Aggregate low-reach tail into an `(Other)` entity.
+- **Top-N Platforms Limit (`topNLimit`)**: Truncate graph to top 4, 5, 6, 8, or All platforms (default `6`).
+- **Bundle Remainder into 'Other' (`bundleOther`)**: Aggregate low-reach tail into an `Other (N)` entity.
 - **Suppress Zero / Null Data (`suppressZeroNull`)**: Exclude zero or null records.
-- **Executive Media KPI HUD Mode (`hudMode`)**: `scorecard` (Full Media Scorecard), `compact_strip`, `none`.
+- **Executive Media KPI HUD Mode (`hudMode`)**: `none` (Hidden Chart-First Default), `compact_strip`, `scorecard`.
 - **Data Value Labels Density (`showDataLabels`)**: `all`, `peaks_only`, `off`.
 - **Show Cross-Platform Tooltips (`showTooltips`)**: Toggle interactive hover inspection cards.
 - **Custom Chart Title Override (`customTitle`)**: Headline title override.
 - **Custom Subtitle / Description Override (`customSubtitle`)**: Subtitle or methodology note override.
-- **Show Search & Filter Bar (`showSearch`)**: Real-time interactive entity filter.
+- **Show Search & Filter Bar (`showSearch`)**: Optional real-time interactive entity filter (default `false`).
 
 ### 🎨 Style Section
 - **Brand Palette Preset (`colorTheme`)**: `sunset_media` (Default), `google_enterprise`, `wellverse_healthcare`, `modern_slate`, `cyberpunk_dark`, `emerald_finops`, `executive_slate`, `custom`.

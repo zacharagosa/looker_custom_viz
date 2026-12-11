@@ -16,8 +16,11 @@
     "type": "media_audience_overlap_euler",
     "layoutMode": "euler_circles",
     "colorTheme": "sunset_media",
-    "hudMode": "scorecard",
+    "topNLimit": "6",
+    "hudMode": "none",
+    "showSearch": false,
     "showDataLabels": "all",
+    "valueFormat": "compact_number",
     "metricPolarity": "higher_better"
   }
 }

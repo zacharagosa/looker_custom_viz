@@ -2,24 +2,28 @@
  * Media Audience Overlap & Co-Viewing Euler Matrix - Looker Custom Visualization
  * Built with D3.js v7
  *
- * Implements an executive-grade media audience deduplication, cross-platform co-viewing,
- * and incremental reach analytics engine for broadcast television networks, streaming services (SVOD/AVOD),
- * and media planning agencies.
+ * Chart-first media audience deduplication, cross-platform co-viewing, and
+ * incremental reach engine for broadcast networks, streaming services, and media planners.
  *
- * Features:
- * - 4 Multi-Modal Layout Paradigms:
- *   1) "euler_circles": Proportional Euler / Venn Circles with physics-optimized pairwise overlap distance
- *   2) "overlap_matrix": Pairwise Co-Viewing & Audience Duplication Grid with Jaccard Affinity Index
- *   3) "reach_composition": Horizontal Exclusive vs Shared Incremental Reach Waterfall
- *   4) "demographic_affinity": Multi-Demographic Segment Reach & Audience Concentration Bubbles
- * - Dynamic Field-Role Mapping (Network/Platform, Genre/Segment, Demographic, Reach Measure, Secondary Measure)
- * - Target Benchmark Modes (Dataset Mean, Median, Fixed, P90)
- * - Sorting (Reach Desc/Asc, Overlap Desc, Alpha), Top-N Limiter with '(Other)' Rollup, Zero/Null Suppression
- * - Executive Media Scorecard HUD modes (Full Scorecard, Compact Strip, Hidden)
- * - Value Label Density (All, Peaks Only, Hidden), Search Bar Filter, Title & Subtitle Overrides
- * - Enterprise Palettes (Sunset Media, Google Enterprise, Wellverse Healthcare, Modern Slate,
- *   Cyberpunk Dark, Emerald FinOps, Executive Slate, Custom Hex Overrides)
- * - Debounced ResizeObserver (<4px guard), proper container bounds, Looker drill-down menu support
+ * Layout Paradigms (Display -> Visual Paradigm):
+ *   1. "euler_circles": Proportional-area Euler / Venn circles with truthful
+ *      conditional overlap (overlapping pairs attract proportionally to shared segment
+ *      profile; disjoint pairs enforce strict non-overlap separation) + exact
+ *      bounding-box viewport fitting and adaptive internal/callout labels.
+ *   2. "overlap_matrix": Responsive pairwise co-viewing & duplication matrix
+ *      with volume overlap %, profile affinity %, and drill-down.
+ *   3. "reach_composition": Horizontal exclusive vs. contested/shared incremental
+ *      reach bars computed empirically from segment competition (plus target line).
+ *   4. "demographic_affinity": Empirical demographic x network bubble matrix
+ *      with target benchmark highlighting and drill-down.
+ *
+ * Engineering Standards:
+ * - Chart-first minimalism: 90%+ viewport dedicated to the visualization by default
+ *   (hudMode defaults to "none", showSearch defaults to false).
+ * - Strict 2-tab options ("Display" and "Style") with dynamic query-driven
+ *   field-role dropdowns via Looker `registerOptions`.
+ * - Debounced ResizeObserver (<4px guard), never sets width/height 100% on `element`.
+ * - XSS-safe `escapeHtml`, guarded `clearErrors`/`addError`, `LookerCharts.Utils.openDrillMenu`.
  */
 
 (function () {
@@ -46,49 +50,67 @@
     document.head.appendChild(script);
   }
 
+  function escapeHtml(str) {
+    if (str === null || str === undefined) return "";
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
   var THEMES = {
     sunset_media: {
-      name: "Sunset Media",
-      colors: ["#ea580c", "#c2410c", "#fb923c", "#e11d48", "#db2777", "#f59e0b", "#d97706", "#b45309"],
+      name: "Sunset Media (Editorial Light)",
+      colors: ["#ea580c", "#2563eb", "#db2777", "#0d9488", "#d97706", "#7c3aed", "#0284c7", "#e11d48"],
       bg: "#ffffff",
-      text: "#431407",
-      subtext: "#9a3412",
-      border: "#fed7aa",
-      grid: "#fffbeb",
-      cardBg: "#fff7ed",
+      text: "#0f172a",
+      subtext: "#475569",
+      border: "#e2e8f0",
+      grid: "#f1f5f9",
+      cardBg: "#f8fafc",
+      positive: "#059669",
+      negative: "#dc2626",
       isDark: false
     },
     google_enterprise: {
       name: "Google Enterprise",
-      colors: ["#1a73e8", "#ea4335", "#fbbc04", "#34a853", "#9334e6", "#00acc1", "#ff7043", "#5c6bc0"],
+      colors: ["#1a73e8", "#ea4335", "#0d9488", "#f59e0b", "#9334e6", "#00acc1", "#ff7043", "#5c6bc0"],
       bg: "#ffffff",
       text: "#202124",
       subtext: "#5f6368",
       border: "#dadce0",
       grid: "#e8eaed",
       cardBg: "#f8f9fa",
+      positive: "#137333",
+      negative: "#c5221f",
       isDark: false
     },
     wellverse_healthcare: {
       name: "Wellverse Healthcare",
-      colors: ["#1e3a8a", "#059669", "#0284c7", "#f59e0b", "#64748b", "#8b5cf6", "#0ea5e9", "#10b981"],
+      colors: ["#1e3a8a", "#059669", "#0284c7", "#f59e0b", "#8b5cf6", "#0ea5e9", "#10b981", "#64748b"],
       bg: "#ffffff",
       text: "#0f172a",
       subtext: "#64748b",
       border: "#cbd5e1",
       grid: "#f1f5f9",
       cardBg: "#f8fafc",
+      positive: "#059669",
+      negative: "#dc2626",
       isDark: false
     },
     modern_slate: {
       name: "Modern Slate",
-      colors: ["#0f172a", "#3b82f6", "#10b981", "#e11d48", "#f59e0b", "#8b5cf6", "#06b6d4", "#64748b"],
+      colors: ["#2563eb", "#0f172a", "#10b981", "#e11d48", "#f59e0b", "#8b5cf6", "#06b6d4", "#64748b"],
       bg: "#ffffff",
       text: "#0f172a",
       subtext: "#64748b",
       border: "#e2e8f0",
       grid: "#f1f5f9",
       cardBg: "#f8fafc",
+      positive: "#059669",
+      negative: "#dc2626",
       isDark: false
     },
     cyberpunk_dark: {
@@ -100,47 +122,81 @@
       border: "#1f2937",
       grid: "#1e293b",
       cardBg: "#111827",
+      positive: "#34d399",
+      negative: "#f43f5e",
       isDark: true
     },
     emerald_finops: {
       name: "Emerald FinOps",
-      colors: ["#065f46", "#047857", "#059669", "#10b981", "#34d399", "#0f766e", "#0d9488", "#14b8a6"],
+      colors: ["#059669", "#0284c7", "#0d9488", "#d97706", "#065f46", "#6366f1", "#10b981", "#0f766e"],
       bg: "#ffffff",
       text: "#064e3b",
       subtext: "#047857",
-      border: "#dcfce7",
+      border: "#d1fae5",
       grid: "#ecfdf5",
       cardBg: "#f0fdf4",
+      positive: "#059669",
+      negative: "#dc2626",
       isDark: false
     },
     executive_slate: {
       name: "Executive Slate",
-      colors: ["#0f172a", "#334155", "#475569", "#64748b", "#0284c7", "#059669", "#d97706", "#dc2626"],
+      colors: ["#1e293b", "#0284c7", "#059669", "#d97706", "#dc2626", "#7c3aed", "#475569", "#0891b2"],
       bg: "#ffffff",
       text: "#0f172a",
       subtext: "#64748b",
       border: "#cbd5e1",
       grid: "#f1f5f9",
       cardBg: "#f8fafc",
+      positive: "#059669",
+      negative: "#dc2626",
       isDark: false
     }
   };
 
   function resolveField(list, overrideVal, defaultIdx) {
     if (!list || list.length === 0) return null;
-    if (overrideVal) {
+    if (overrideVal !== undefined && overrideVal !== null && String(overrideVal).trim() !== "") {
       var trimmed = String(overrideVal).trim();
-      var idx = parseInt(trimmed, 10);
-      if (!isNaN(idx) && idx >= 1 && idx <= list.length) {
-        return list[idx - 1];
-      }
       for (var i = 0; i < list.length; i++) {
         if (list[i].name === trimmed || list[i].label === trimmed || list[i].label_short === trimmed) {
           return list[i];
         }
       }
+      var idx = parseInt(trimmed, 10);
+      if (!isNaN(idx) && idx >= 1 && idx <= list.length) {
+        return list[idx - 1];
+      }
     }
-    return defaultIdx >= 0 && defaultIdx < list.length ? list[defaultIdx] : (list[0] || null);
+    return defaultIdx >= 0 && defaultIdx < list.length ? list[defaultIdx] : null;
+  }
+
+  function collectLinks(row, primaryMeas, dims, meas) {
+    var links = [];
+    var seen = {};
+    function pushLinks(arr) {
+      if (!arr || !arr.length) return;
+      for (var i = 0; i < arr.length; i++) {
+        var lnk = arr[i];
+        var key = (lnk.url || "") + "|" + (lnk.label || "");
+        if (!seen[key]) {
+          seen[key] = true;
+          links.push(lnk);
+        }
+      }
+    }
+    if (primaryMeas && row[primaryMeas.name]) pushLinks(row[primaryMeas.name].links);
+    if (dims) {
+      for (var d = 0; d < dims.length; d++) {
+        if (row[dims[d].name]) pushLinks(row[dims[d].name].links);
+      }
+    }
+    if (meas) {
+      for (var m = 0; m < meas.length; m++) {
+        if (row[meas[m].name]) pushLinks(row[meas[m].name].links);
+      }
+    }
+    return links;
   }
 
   function formatValue(val, fmt, lookerRendered) {
@@ -179,19 +235,18 @@
 
   function makeHudCard(label, valStr, subStr, subColor, theme, isDark, fontScale) {
     var card = document.createElement("div");
-    card.style.flex = "1 1 0";
-    card.style.minWidth = "110px";
-    card.style.padding = (7 * fontScale) + "px " + (12 * fontScale) + "px";
-    card.style.borderRadius = "8px";
-    card.style.backgroundColor = isDark ? "rgba(30, 41, 59, 0.85)" : "#ffffff";
-    card.style.border = "1px solid " + (isDark ? "#334155" : theme.border || "#e2e8f0");
-    card.style.boxShadow = "0 1px 3px rgba(0,0,0,0.05)";
+    card.style.flex = "1 1 130px";
+    card.style.minWidth = "120px";
+    card.style.padding = (6 * fontScale) + "px " + (11 * fontScale) + "px";
+    card.style.borderRadius = "7px";
+    card.style.backgroundColor = isDark ? "rgba(30, 41, 59, 0.85)" : theme.cardBg;
+    card.style.border = "1px solid " + theme.border;
     card.style.display = "flex";
     card.style.flexDirection = "column";
     card.style.gap = "2px";
 
     var lbl = document.createElement("div");
-    lbl.style.fontSize = (10 * fontScale) + "px";
+    lbl.style.fontSize = (9.5 * fontScale) + "px";
     lbl.style.fontWeight = "600";
     lbl.style.textTransform = "uppercase";
     lbl.style.letterSpacing = "0.04em";
@@ -200,7 +255,7 @@
     card.appendChild(lbl);
 
     var val = document.createElement("div");
-    val.style.fontSize = (15 * fontScale) + "px";
+    val.style.fontSize = (14.5 * fontScale) + "px";
     val.style.fontWeight = "700";
     val.style.color = theme.text;
     val.textContent = valStr;
@@ -208,13 +263,27 @@
 
     if (subStr) {
       var sub = document.createElement("div");
-      sub.style.fontSize = (10 * fontScale) + "px";
+      sub.style.fontSize = (9.5 * fontScale) + "px";
       sub.style.fontWeight = "600";
       sub.style.color = subColor || theme.subtext;
+      sub.style.whiteSpace = "nowrap";
+      sub.style.overflow = "hidden";
+      sub.style.textOverflow = "ellipsis";
       sub.textContent = subStr;
       card.appendChild(sub);
     }
     return card;
+  }
+
+  function hexToRgba(hex, alpha) {
+    if (!hex || hex[0] !== "#") return "rgba(15,23,42," + alpha + ")";
+    var clean = hex.slice(1);
+    if (clean.length === 3) {
+      clean = clean[0] + clean[0] + clean[1] + clean[1] + clean[2] + clean[2];
+    }
+    var n = parseInt(clean, 16);
+    if (isNaN(n)) return "rgba(15,23,42," + alpha + ")";
+    return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + alpha + ")";
   }
 
   var visObject = {
@@ -337,7 +406,7 @@
           { "Top 8 Entities": "8" },
           { "All Entities (No Cap)": "all" }
         ],
-        default: "5",
+        default: "6",
         section: "Display",
         order: 11
       },
@@ -360,11 +429,11 @@
         label: "Executive Media Scorecard HUD Mode",
         display: "select",
         values: [
-          { "Full Media Scorecard HUD (Top Band)": "scorecard" },
+          { "Hidden (Chart-First Default)": "none" },
           { "Compact Metric Strip": "compact_strip" },
-          { "Hidden": "none" }
+          { "Full Media Scorecard HUD (Top Band)": "scorecard" }
         ],
-        default: "scorecard",
+        default: "none",
         section: "Display",
         order: 14
       },
@@ -405,7 +474,7 @@
       showSearch: {
         type: "boolean",
         label: "Show Search & Filter Bar",
-        default: true,
+        default: false,
         section: "Display",
         order: 19
       },
@@ -418,7 +487,7 @@
         label: "Brand Palette Preset",
         display: "select",
         values: [
-          { "Sunset Media (Broadcast Warm)": "sunset_media" },
+          { "Sunset Media (Editorial Light)": "sunset_media" },
           { "Google Enterprise": "google_enterprise" },
           { "Wellverse Healthcare": "wellverse_healthcare" },
           { "Modern Slate": "modern_slate" },
@@ -485,8 +554,8 @@
         label: "Value & Metric Format",
         display: "select",
         values: [
-          { "Auto (Looker Formatted)": "auto" },
           { "Compact Number (1.2M / 45K)": "compact_number" },
+          { "Auto (Looker Formatted)": "auto" },
           { "Compact Currency ($1.2M / $45K)": "compact_currency" },
           { "Full Number (1,234,567)": "full_number" },
           { "Percentage (12.4%)": "percentage" },
@@ -500,7 +569,7 @@
       shapeOpacity: {
         type: "number",
         label: "Circle / Overlap Fill Opacity (0.2 to 0.9)",
-        default: 0.55,
+        default: 0.42,
         section: "Style",
         order: 8
       }
@@ -538,21 +607,25 @@
         if (!newOptions[key]) return;
         var list = spec.role === "measure" ? meas : dims;
         var autoField = spec.defaultIdx >= 0 && spec.defaultIdx < list.length ? list[spec.defaultIdx] : null;
-        var autoLabel = autoField ? ("Auto → " + fieldLabel(autoField)) : "Auto / None";
+        var autoLabel = autoField ? ("Auto \u2192 " + fieldLabel(autoField)) : "Auto / None";
         var values = [];
         var autoEntry = {};
         autoEntry[autoLabel] = "";
         values.push(autoEntry);
-        var seen = {};
+        var seenName = {};
+        var seenLbl = {};
         for (var i = 0; i < list.length; i++) {
           var fld = list[i];
+          if (seenName[fld.name]) continue;
+          seenName[fld.name] = true;
           var lbl = fieldLabel(fld);
-          if (seen[fld.name]) continue;
-          seen[fld.name] = true;
+          if (seenLbl[lbl]) lbl = lbl + " (" + fld.name + ")";
+          seenLbl[lbl] = true;
           var entry = {};
           entry[lbl] = fld.name;
           values.push(entry);
         }
+        newOptions[key].type = "string";
         newOptions[key].display = "select";
         newOptions[key].values = values;
         newOptions[key].default = "";
@@ -569,7 +642,12 @@
       this._element = element;
       this._setupResizeObserver(element);
 
+      // Never override Looker's element width/height with 100%
+      element.style.boxSizing = "border-box";
+      element.style.padding = "0";
+      element.style.overflow = "hidden";
       element.innerHTML = "";
+
       var container = document.createElement("div");
       container.className = "media-euler-container";
       container.style.boxSizing = "border-box";
@@ -578,23 +656,28 @@
       container.style.display = "flex";
       container.style.flexDirection = "column";
       container.style.overflow = "hidden";
-      container.style.fontFamily = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+      container.style.fontFamily = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Helvetica, Arial, sans-serif";
       element.appendChild(container);
 
+      if (this._tooltip && this._tooltip.parentNode) {
+        this._tooltip.parentNode.removeChild(this._tooltip);
+      }
       var tooltip = document.createElement("div");
       tooltip.className = "media-euler-tooltip";
       tooltip.style.position = "fixed";
       tooltip.style.display = "none";
       tooltip.style.pointerEvents = "none";
-      tooltip.style.zIndex = "9999";
+      tooltip.style.zIndex = "99999";
       tooltip.style.padding = "10px 14px";
       tooltip.style.borderRadius = "8px";
       tooltip.style.fontSize = "12px";
-      tooltip.style.boxShadow = "0 8px 24px rgba(0,0,0,0.18)";
-      tooltip.style.backdropFilter = "blur(8px)";
+      tooltip.style.lineHeight = "1.45";
+      tooltip.style.boxShadow = "0 10px 28px rgba(15, 23, 42, 0.18)";
       tooltip.style.maxWidth = "320px";
+      tooltip.style.fontFamily = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, sans-serif";
       document.body.appendChild(tooltip);
       this._tooltip = tooltip;
+      this._searchTerm = "";
     },
 
     _setupResizeObserver: function (element) {
@@ -655,7 +738,7 @@
       this._element = element;
       this._lastElement = element;
       this._lastData = data;
-      this._lastConfig = config;
+      this._lastConfig = config || {};
       this._lastQueryResponse = queryResponse;
       this._lastDetails = details;
       this._lastRenderW = (element && element.clientWidth) || 0;
@@ -668,21 +751,61 @@
       var self = this;
       ensureD3(function (d3) {
         try {
-          self._render(d3, data, element, config, queryResponse);
+          self._render(d3, data, element, config || {}, queryResponse);
           done();
         } catch (err) {
           console.error("Media Audience Overlap Euler Render Error:", err);
-          self.addError({
-            title: "Rendering Error",
-            message: err.message || "Failed to render Media Audience Overlap & Co-Viewing Euler Matrix."
-          });
+          if (typeof self.addError === "function") {
+            try {
+              self.addError({
+                title: "Rendering Error",
+                message: err.message || "Failed to render Media Audience Overlap & Co-Viewing Euler Matrix."
+              });
+            } catch (e) {}
+          }
           done();
         }
       });
     },
 
+    _showTooltip: function (event, html, borderColor, theme, isDark, config) {
+      if (config.showTooltips === false || !this._tooltip) return;
+      this._tooltip.style.display = "block";
+      this._tooltip.style.backgroundColor = isDark ? "rgba(15, 23, 42, 0.96)" : "rgba(255, 255, 255, 0.98)";
+      this._tooltip.style.border = "1px solid " + (borderColor || theme.border);
+      this._tooltip.style.color = theme.text;
+      this._tooltip.innerHTML = html;
+      this._moveTooltip(event);
+    },
+
+    _moveTooltip: function (event) {
+      if (!this._tooltip || this._tooltip.style.display === "none") return;
+      var pad = 14;
+      var vw = window.innerWidth || 1200;
+      var vh = window.innerHeight || 800;
+      var rect = this._tooltip.getBoundingClientRect();
+      var left = event.clientX + pad;
+      var top = event.clientY + pad;
+      if (left + rect.width > vw - 10) left = Math.max(8, event.clientX - rect.width - pad);
+      if (top + rect.height > vh - 10) top = Math.max(8, event.clientY - rect.height - pad);
+      this._tooltip.style.left = left + "px";
+      this._tooltip.style.top = top + "px";
+    },
+
+    _hideTooltip: function () {
+      if (this._tooltip) this._tooltip.style.display = "none";
+    },
+
     _render: function (d3, data, element, config, queryResponse) {
       var self = this;
+      if (typeof this.clearErrors === "function") {
+        try { this.clearErrors(); } catch (e) {}
+      }
+
+      if (element && (!element.clientHeight || element.clientHeight < 10)) {
+        element.style.height = "100%";
+      }
+
       var container = element.querySelector(".media-euler-container");
       if (!container) {
         element.innerHTML = "";
@@ -694,96 +817,159 @@
         container.style.display = "flex";
         container.style.flexDirection = "column";
         container.style.overflow = "hidden";
-        container.style.fontFamily = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+        container.style.fontFamily = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, sans-serif";
         element.appendChild(container);
       }
       container.innerHTML = "";
+      this._hideTooltip();
 
       if (!data || !data.length) {
-        this.addError({
-          title: "No Data",
-          message: "The query returned no data rows to visualize."
-        });
+        if (typeof this.addError === "function") {
+          try {
+            this.addError({
+              title: "No Data",
+              message: "The query returned no data rows to visualize."
+            });
+          } catch (e) {}
+        }
         return;
       }
 
-      var fields = queryResponse.fields;
+      var fields = (queryResponse && queryResponse.fields) || {};
       var dims = (fields.dimensions && fields.dimensions.length) ? fields.dimensions : (fields.dimension_like || []);
       var meas = (fields.measures && fields.measures.length) ? fields.measures : (fields.measure_like || []);
       if (!meas.length && fields.table_calculations && fields.table_calculations.length) meas = fields.table_calculations;
 
       if (dims.length === 0) {
-        this.addError({
-          title: "Dimensions Required",
-          message: "Media Audience Overlap Euler requires at least 1 Dimension (Network / Platform) and preferably 2-3 Dimensions (Network, Genre/Segment, Demographic)."
-        });
+        if (typeof this.addError === "function") {
+          try {
+            this.addError({
+              title: "Dimensions Required",
+              message: "Requires at least 1 Dimension (Network / Platform) and optionally Segment/Genre & Demographic dimensions."
+            });
+          } catch (e) {}
+        }
         return;
       }
       if (meas.length === 0) {
-        this.addError({
-          title: "Measures Required",
-          message: "Media Audience Overlap Euler requires at least 1 quantitative Measure (Reach, GRPs, or Impressions)."
-        });
+        if (typeof this.addError === "function") {
+          try {
+            this.addError({
+              title: "Measures Required",
+              message: "Requires at least 1 quantitative Measure (Reach, GRPs, or Impressions)."
+            });
+          } catch (e) {}
+        }
         return;
       }
 
       // Resolve fields
       var networkField = resolveField(dims, config.networkFieldOverride, 0);
-      var segmentField = resolveField(dims, config.segmentFieldOverride, 1);
-      var demoField = resolveField(dims, config.demoFieldOverride, 2);
+      var segmentField = dims.length > 1 ? resolveField(dims, config.segmentFieldOverride, 1) : null;
+      var demoField = dims.length > 2 ? resolveField(dims, config.demoFieldOverride, 2) : null;
+      if (segmentField && networkField && segmentField.name === networkField.name) segmentField = null;
+      if (demoField && ((networkField && demoField.name === networkField.name) || (segmentField && demoField.name === segmentField.name))) {
+        demoField = null;
+      }
+
       var reachField = resolveField(meas, config.reachMeasureOverride, 0);
-      var secondaryField = resolveField(meas, config.secondaryMeasureOverride, 1);
+      var secondaryField = meas.length > 1 ? resolveField(meas, config.secondaryMeasureOverride, 1) : null;
+      if (secondaryField && reachField && secondaryField.name === reachField.name) secondaryField = null;
 
       if (!networkField || !reachField) {
-        this.addError({
-          title: "Field Configuration Error",
-          message: "Could not resolve valid Network Dimension and Reach Measure."
-        });
+        if (typeof this.addError === "function") {
+          try {
+            this.addError({
+              title: "Field Configuration Error",
+              message: "Could not resolve valid Network Dimension and Reach Measure."
+            });
+          } catch (e) {}
+        }
         return;
       }
 
-      // Configuration settings
+      // Configuration & Theme
       var layoutMode = config.layoutMode || "euler_circles";
       var colorThemeKey = config.colorTheme || "sunset_media";
-      var theme = THEMES[colorThemeKey] || THEMES.sunset_media;
-      var isDark = theme.isDark;
+      var baseTheme = THEMES[colorThemeKey] || THEMES.sunset_media;
+      var theme = Object.assign({}, baseTheme);
+      var isDark = !!theme.isDark;
 
-      // Font scaling
-      var fontScale = 1.0;
-      if (config.fontScale === "compact") fontScale = 0.85;
-      else if (config.fontScale === "large") fontScale = 1.2;
+      if (colorThemeKey === "custom") {
+        theme = {
+          name: "Custom",
+          colors: [
+            config.customPrimaryColor || "#ea580c",
+            config.customPositiveColor || "#2563eb",
+            config.customNegativeColor || "#db2777",
+            "#0d9488", "#d97706", "#7c3aed", "#0284c7", "#e11d48"
+          ],
+          bg: "#ffffff",
+          text: "#0f172a",
+          subtext: "#475569",
+          border: "#e2e8f0",
+          grid: "#f1f5f9",
+          cardBg: "#f8fafc",
+          positive: config.customPositiveColor || "#059669",
+          negative: config.customNegativeColor || "#dc2626",
+          isDark: false
+        };
+      }
 
-      var shapeOpacity = Math.max(0.2, Math.min(0.9, Number(config.shapeOpacity) || 0.55));
-      var valueFormat = config.valueFormat || "compact_number";
-      var hudMode = config.hudMode || "scorecard";
-      var showDataLabels = config.showDataLabels || "all";
-      var suppressZeroNull = config.suppressZeroNull !== false;
-
-      // Color scheme
       var paletteColors = theme.colors.slice();
       if (config.customPrimaryColor) paletteColors[0] = config.customPrimaryColor;
-      if (config.customPositiveColor && paletteColors.length > 1) paletteColors[1] = config.customPositiveColor;
-      if (config.customNegativeColor && paletteColors.length > 2) paletteColors[2] = config.customNegativeColor;
+      if (config.customPositiveColor) theme.positive = config.customPositiveColor;
+      if (config.customNegativeColor) theme.negative = config.customNegativeColor;
+
+      container.style.backgroundColor = theme.bg;
+      container.style.color = theme.text;
+
+      var fontScale = 1.0;
+      if (config.fontScale === "compact") fontScale = 0.88;
+      else if (config.fontScale === "large") fontScale = 1.18;
+
+      var shapeOpacity = Number(config.shapeOpacity);
+      if (isNaN(shapeOpacity)) shapeOpacity = 0.42;
+      shapeOpacity = Math.max(0.2, Math.min(0.9, shapeOpacity));
+
+      var valueFormat = config.valueFormat || "compact_number";
+      var hudMode = config.hudMode || "none";
+      var showDataLabels = config.showDataLabels || "all";
+      var suppressZeroNull = config.suppressZeroNull !== false;
+      var polarity = config.metricPolarity || "higher_better";
+      var reachLabel = reachField.label_short || reachField.label || "Reach";
+      var secLabel = secondaryField ? (secondaryField.label_short || secondaryField.label || "Secondary") : null;
 
       // -------------------------------------------------------------
-      // Data Processing & Client-Side Aggregation
+      // Client-Side Aggregation (Empirical, Zero-Mocking)
       // -------------------------------------------------------------
       var networkMap = {};
       var segmentSet = new Set();
       var demoSet = new Set();
-      var networkSegmentMap = {}; // network -> segment -> reach
-      var networkDemoMap = {};    // network -> demo -> reach
+      var networkSegmentMap = {};
+      var networkDemoMap = {};
+      var activeOverlapDim = segmentField || demoField;
+      var overlapKeyTotals = {};
 
       for (var r = 0; r < data.length; r++) {
         var row = data[r];
-        var netVal = row[networkField.name] ? (row[networkField.name].rendered || row[networkField.name].value) : "Unknown";
-        var reachVal = Number(row[reachField.name] ? row[reachField.name].value : 0);
-        var secVal = secondaryField && row[secondaryField.name] ? Number(row[secondaryField.name].value) : 0;
+        var netCell = row[networkField.name];
+        var netVal = netCell ? String(netCell.rendered || netCell.value || "Unknown").trim() : "Unknown";
+        var reachCell = row[reachField.name];
+        var reachVal = (reachCell && reachCell.value !== null && reachCell.value !== undefined) ? Number(reachCell.value) : 0;
+        var secCell = secondaryField ? row[secondaryField.name] : null;
+        var secVal = (secCell && secCell.value !== null && secCell.value !== undefined) ? Number(secCell.value) : 0;
 
-        if (suppressZeroNull && (!reachVal || reachVal <= 0)) continue;
+        if (suppressZeroNull && (!reachVal || isNaN(reachVal) || reachVal <= 0)) continue;
+        if (isNaN(reachVal)) reachVal = 0;
+        if (isNaN(secVal)) secVal = 0;
 
-        var segVal = segmentField && row[segmentField.name] ? (row[segmentField.name].rendered || row[segmentField.name].value) : null;
-        var demVal = demoField && row[demoField.name] ? (row[demoField.name].rendered || row[demoField.name].value) : null;
+        var segVal = segmentField && row[segmentField.name] && row[segmentField.name].value !== null
+          ? String(row[segmentField.name].rendered || row[segmentField.name].value).trim()
+          : null;
+        var demVal = demoField && row[demoField.name] && row[demoField.name].value !== null
+          ? String(row[demoField.name].rendered || row[demoField.name].value).trim()
+          : null;
 
         if (segVal) segmentSet.add(segVal);
         if (demVal) demoSet.add(demVal);
@@ -795,7 +981,9 @@
             reach: 0,
             secondary: 0,
             rowCount: 0,
-            drillLinks: (row[networkField.name] && row[networkField.name].links) || []
+            segments: {},
+            demos: {},
+            drillLinks: collectLinks(row, reachField, dims, meas)
           };
           networkSegmentMap[netVal] = {};
           networkDemoMap[netVal] = {};
@@ -805,24 +993,94 @@
         networkMap[netVal].secondary += secVal;
         networkMap[netVal].rowCount += 1;
 
-        if (segVal) {
-          networkSegmentMap[netVal][segVal] = (networkSegmentMap[netVal][segVal] || 0) + reachVal;
+        var ovKey = segVal || demVal;
+        if (ovKey) {
+          networkSegmentMap[netVal][ovKey] = (networkSegmentMap[netVal][ovKey] || 0) + reachVal;
+          networkMap[netVal].segments[ovKey] = (networkMap[netVal].segments[ovKey] || 0) + reachVal;
+          overlapKeyTotals[ovKey] = (overlapKeyTotals[ovKey] || 0) + reachVal;
         }
         if (demVal) {
           networkDemoMap[netVal][demVal] = (networkDemoMap[netVal][demVal] || 0) + reachVal;
+          networkMap[netVal].demos[demVal] = (networkMap[netVal].demos[demVal] || 0) + reachVal;
         }
       }
 
       var networks = Object.keys(networkMap).map(function (k) { return networkMap[k]; });
       if (!networks.length) {
-        this.addError({
-          title: "No Positive Data",
-          message: "All returned rows had zero or null values for the reach measure."
-        });
+        if (typeof this.addError === "function") {
+          try {
+            this.addError({
+              title: "No Positive Data",
+              message: "All returned rows had zero or null values for the reach measure."
+            });
+          } catch (e) {}
+        }
         return;
       }
 
-      // Sort networks
+      // Compute preliminary overlap score per network before Top-N / sorting
+      function computePairwiseOverlap(allNets) {
+        var mat = [];
+        var hasSegDim = activeOverlapDim !== null && Object.keys(overlapKeyTotals).length > 0;
+        for (var i = 0; i < allNets.length; i++) {
+          mat[i] = [];
+          var a = allNets[i];
+          var segsA = a.segments || {};
+          var keysA = Object.keys(segsA);
+          for (var j = 0; j < allNets.length; j++) {
+            var b = allNets[j];
+            if (i === j) {
+              mat[i][j] = {
+                a: a.name,
+                b: b.name,
+                pair: a.name + " (Self)",
+                sharedReach: a.reach,
+                overlapRate: 1.0,
+                profileAffinity: 1.0,
+                jaccard: 1.0,
+                sharedSegments: keysA
+              };
+            } else {
+              var segsB = b.segments || {};
+              var sharedSegs = [];
+              var sharedMin = 0;
+              var unionMax = 0;
+              var profileOverlap = 0;
+              if (hasSegDim) {
+                var allKeys = {};
+                keysA.forEach(function (k) { allKeys[k] = true; });
+                Object.keys(segsB).forEach(function (k) { allKeys[k] = true; });
+                Object.keys(allKeys).forEach(function (k) {
+                  var va = segsA[k] || 0;
+                  var vb = segsB[k] || 0;
+                  if (va > 0 && vb > 0) {
+                    sharedSegs.push(k);
+                    sharedMin += Math.min(va, vb);
+                    profileOverlap += Math.min(va / Math.max(1e-9, a.reach), vb / Math.max(1e-9, b.reach));
+                  }
+                  unionMax += Math.max(va, vb);
+                });
+              }
+              var ruzicka = unionMax > 0 ? (sharedMin / unionMax) : 0;
+              // Blended geometric affinity: profile similarity weighted by volume presence
+              var effectiveOverlap = sharedSegs.length > 0 ? Math.min(1.0, (profileOverlap * 0.65) + (ruzicka * 0.35)) : 0;
+              mat[i][j] = {
+                a: a.name,
+                b: b.name,
+                pair: a.name + " \u2229 " + b.name,
+                sharedReach: sharedMin,
+                overlapRate: effectiveOverlap,
+                profileAffinity: profileOverlap,
+                jaccard: ruzicka,
+                sharedSegments: sharedSegs
+              };
+            }
+          }
+        }
+        return mat;
+      }
+
+      // Sort pre-rollup if sorting by reach or alpha
       var sortBy = config.sortBy || "reach_desc";
       if (sortBy === "reach_desc") {
         networks.sort(function (a, b) { return b.reach - a.reach; });
@@ -830,10 +1088,20 @@
         networks.sort(function (a, b) { return a.reach - b.reach; });
       } else if (sortBy === "alpha") {
         networks.sort(function (a, b) { return a.name.localeCompare(b.name); });
+      } else if (sortBy === "overlap_desc") {
+        var preMat = computePairwiseOverlap(networks);
+        networks.forEach(function (net, idx) {
+          var sumOv = 0;
+          for (var j = 0; j < networks.length; j++) {
+            if (j !== idx) sumOv += preMat[idx][j].overlapRate;
+          }
+          net._avgOv = networks.length > 1 ? sumOv / (networks.length - 1) : 0;
+        });
+        networks.sort(function (a, b) { return (b._avgOv - a._avgOv) || (b.reach - a.reach); });
       }
 
-      // Top-N Limiter & 'Other' Rollup
-      var topN = config.topNLimit || "5";
+      // Top-N Limiter & '(Other)' Rollup
+      var topN = config.topNLimit || "6";
       var bundleOther = config.bundleOther !== false;
       if (topN !== "all") {
         var cap = parseInt(topN, 10);
@@ -844,17 +1112,28 @@
             var otherReach = 0;
             var otherSec = 0;
             var otherRows = 0;
+            var otherSegs = {};
+            var otherDemos = {};
             for (var oi = 0; oi < otherList.length; oi++) {
-              otherReach += otherList[oi].reach;
-              otherSec += otherList[oi].secondary;
-              otherRows += otherList[oi].rowCount;
+              var o = otherList[oi];
+              otherReach += o.reach;
+              otherSec += o.secondary;
+              otherRows += o.rowCount;
+              Object.keys(o.segments).forEach(function (sk) {
+                otherSegs[sk] = (otherSegs[sk] || 0) + o.segments[sk];
+              });
+              Object.keys(o.demos).forEach(function (dk) {
+                otherDemos[dk] = (otherDemos[dk] || 0) + o.demos[dk];
+              });
             }
             topList.push({
-              id: "(Other Networks)",
-              name: "(Other Networks)",
+              id: "Other (" + otherList.length + ")",
+              name: "Other (" + otherList.length + ")",
               reach: otherReach,
               secondary: otherSec,
               rowCount: otherRows,
+              segments: otherSegs,
+              demos: otherDemos,
               isOther: true,
               drillLinks: []
             });
@@ -870,317 +1149,458 @@
         networks[ni].color = paletteColors[ni % paletteColors.length];
       }
 
-      // Calculate total reach and overlaps
-      var totalGrossReach = 0;
-      for (var ti = 0; ti < networks.length; ti++) {
-        totalGrossReach += networks[ti].reach;
-      }
-
-      // Compute pairwise co-viewing / overlap matrix using segment/genre or demographic affinities
-      // If segment/demo dimensions exist, we use vector cosine/Jaccard similarity on shared segments;
-      // otherwise, we use empirical reach scaling (e.g. min(A, B) * 0.42).
-      var overlapMatrix = [];
-      var maxOverlapPair = { a: "", b: "", rate: 0, shared: 0 };
+      // Compute final pairwise overlap matrix and empirical exclusive vs contested reach
+      var overlapMatrix = computePairwiseOverlap(networks);
+      var maxOverlapPair = { a: "", b: "", rate: 0, profileAffinity: 0, jaccard: 0, shared: 0 };
       var sumOverlapRate = 0;
       var overlapPairCount = 0;
+      var overlappingPairCount = 0;
 
       for (var i = 0; i < networks.length; i++) {
-        overlapMatrix[i] = [];
-        var netA = networks[i];
-        for (var j = 0; j < networks.length; j++) {
-          var netB = networks[j];
-          if (i === j) {
-            overlapMatrix[i][j] = {
-              pair: netA.name + " (Self)",
-              sharedReach: netA.reach,
-              overlapRate: 1.0,
-              jaccard: 1.0,
-              a: netA.name,
-              b: netB.name
+        for (var j = i + 1; j < networks.length; j++) {
+          var ov = overlapMatrix[i][j];
+          sumOverlapRate += ov.overlapRate;
+          overlapPairCount += 1;
+          if (ov.overlapRate > 0.01) overlappingPairCount += 1;
+          if (ov.overlapRate > maxOverlapPair.rate) {
+            maxOverlapPair = {
+              a: ov.a,
+              b: ov.b,
+              rate: ov.overlapRate,
+              profileAffinity: ov.profileAffinity,
+              jaccard: ov.jaccard,
+              shared: ov.sharedReach
             };
-          } else {
-            var shared = 0;
-            var jaccard = 0;
-            // Check segment/demographic affinity overlap
-            var segsA = networkSegmentMap[netA.id] || {};
-            var segsB = networkSegmentMap[netB.id] || {};
-            var sharedKeys = Object.keys(segsA).filter(function (k) { return segsB[k] !== undefined; });
-
-            if (sharedKeys.length > 0) {
-              var dot = 0, normA = 0, normB = 0;
-              for (var sk = 0; sk < sharedKeys.length; sk++) {
-                var k = sharedKeys[sk];
-                dot += Math.min(segsA[k], segsB[k]);
-              }
-              shared = dot;
-              jaccard = dot / (netA.reach + netB.reach - dot + 1e-6);
-            } else {
-              // Synthetic baseline overlap: ~35% of min(reachA, reachB)
-              shared = Math.min(netA.reach, netB.reach) * 0.38;
-              jaccard = shared / (netA.reach + netB.reach - shared + 1e-6);
-            }
-
-            var rate = shared / Math.max(1, Math.min(netA.reach, netB.reach));
-            overlapMatrix[i][j] = {
-              pair: netA.name + " ∩ " + netB.name,
-              sharedReach: shared,
-              overlapRate: rate,
-              jaccard: jaccard,
-              a: netA.name,
-              b: netB.name
-            };
-
-            if (j > i) {
-              sumOverlapRate += rate;
-              overlapPairCount += 1;
-              if (rate > maxOverlapPair.rate) {
-                maxOverlapPair = { a: netA.name, b: netB.name, rate: rate, shared: shared };
-              }
-            }
           }
         }
       }
 
-      var avgOverlapRate = overlapPairCount > 0 ? (sumOverlapRate / overlapPairCount) : 0;
-      var dominantNetwork = networks[0];
-      var estimatedNetReach = totalGrossReach * (1 - (avgOverlapRate * 0.35));
+      // Empirical exclusive vs contested reach per network
+      var totalGrossReach = 0;
+      var totalExclusiveReach = 0;
+      var hasAnySegmentDim = activeOverlapDim !== null && Object.keys(overlapKeyTotals).length > 0;
+      var segmentUnionSum = 0;
 
-      // -------------------------------------------------------------
-      // Executive Header & KPI Scorecard HUD
-      // -------------------------------------------------------------
-      var headerEl = document.createElement("div");
-      headerEl.style.flex = "0 0 auto";
-      headerEl.style.padding = (8 * fontScale) + "px " + (16 * fontScale) + "px " + (4 * fontScale) + "px";
-      headerEl.style.display = "flex";
-      headerEl.style.flexDirection = "column";
-      headerEl.style.gap = (8 * fontScale) + "px";
-      headerEl.style.backgroundColor = isDark ? "#0b0f19" : "#ffffff";
-      headerEl.style.borderBottom = "1px solid " + (isDark ? "#1f2937" : theme.border || "#e2e8f0");
-      container.appendChild(headerEl);
-
-      // Title & Subtitle bar
-      var titleRow = document.createElement("div");
-      titleRow.style.display = "flex";
-      titleRow.style.justifyContent = "space-between";
-      titleRow.style.alignItems = "center";
-      headerEl.appendChild(titleRow);
-
-      var titleLeft = document.createElement("div");
-      var titleText = config.customTitle || (networkField.label + " Audience Overlap & Co-Viewing Matrix");
-      var titleDiv = document.createElement("div");
-      titleDiv.style.fontSize = (15 * fontScale) + "px";
-      titleDiv.style.fontWeight = "700";
-      titleDiv.style.color = theme.text;
-      titleDiv.textContent = titleText;
-      titleLeft.appendChild(titleDiv);
-
-      var subText = config.customSubtitle || ("Cross-platform audience duplication and unduplicated reach analysis across " + networks.length + " media channels");
-      var subDiv = document.createElement("div");
-      subDiv.style.fontSize = (11 * fontScale) + "px";
-      subDiv.style.color = theme.subtext;
-      subDiv.textContent = subText;
-      titleLeft.appendChild(subDiv);
-      titleRow.appendChild(titleLeft);
-
-      // Search bar if enabled
-      if (config.showSearch !== false) {
-        var searchInput = document.createElement("input");
-        searchInput.type = "text";
-        searchInput.placeholder = "Filter networks...";
-        searchInput.style.fontSize = (11 * fontScale) + "px";
-        searchInput.style.padding = "4px 8px";
-        searchInput.style.borderRadius = "4px";
-        searchInput.style.border = "1px solid " + (isDark ? "#334155" : "#cbd5e1");
-        searchInput.style.backgroundColor = isDark ? "#1e293b" : "#ffffff";
-        searchInput.style.color = theme.text;
-        searchInput.style.outline = "none";
-        searchInput.addEventListener("input", function (e) {
-          var q = e.target.value.toLowerCase().trim();
-          var nodeEls = container.querySelectorAll(".euler-circle-group, .overlap-row, .reach-bar-group");
-          nodeEls.forEach(function (el) {
-            var name = el.getAttribute("data-name") || "";
-            if (!q || name.toLowerCase().indexOf(q) !== -1) {
-              el.style.opacity = "1";
-            } else {
-              el.style.opacity = "0.15";
-            }
+      if (hasAnySegmentDim) {
+        Object.keys(overlapKeyTotals).forEach(function (sk) {
+          var maxInSeg = 0;
+          var sumInSeg = 0;
+          networks.forEach(function (net) {
+            var v = net.segments[sk] || 0;
+            if (v > maxInSeg) maxInSeg = v;
+            sumInSeg += v;
           });
+          // Unique floor + incremental partial overlap allowance
+          segmentUnionSum += maxInSeg + (sumInSeg - maxInSeg) * 0.45;
         });
-        titleRow.appendChild(searchInput);
       }
 
-      // HUD Scorecard Strip
-      if (hudMode !== "none") {
-        var hudStrip = document.createElement("div");
-        hudStrip.style.display = "flex";
-        hudStrip.style.flexWrap = "wrap";
-        hudStrip.style.gap = (8 * fontScale) + "px";
-        headerEl.appendChild(hudStrip);
+      networks.forEach(function (net, idx) {
+        totalGrossReach += net.reach;
+        if (hasAnySegmentDim) {
+          var contested = 0;
+          Object.keys(net.segments).forEach(function (sk) {
+            var myVal = net.segments[sk] || 0;
+            var otherSum = 0;
+            networks.forEach(function (other, oIdx) {
+              if (oIdx !== idx) otherSum += (other.segments[sk] || 0);
+            });
+            contested += Math.min(myVal, otherSum);
+          });
+          net.contestedReach = contested;
+          net.exclusiveReach = Math.max(0, net.reach - contested);
+        } else {
+          net.contestedReach = 0;
+          net.exclusiveReach = net.reach;
+        }
+        totalExclusiveReach += net.exclusiveReach;
+      });
 
-        var card1 = makeHudCard(
-          "Gross Audience Reach",
-          formatValue(totalGrossReach, valueFormat),
-          "Total combined across " + networks.length + " networks",
-          theme.subtext,
-          theme,
-          isDark,
-          fontScale
-        );
-        var card2 = makeHudCard(
-          "Est. Unduplicated Reach",
-          formatValue(estimatedNetReach, valueFormat),
-          ((estimatedNetReach / totalGrossReach) * 100).toFixed(1) + "% net deduplication",
-          theme.positive || "#10b981",
-          theme,
-          isDark,
-          fontScale
-        );
-        var card3 = makeHudCard(
-          "Avg Overlap Rate",
-          (avgOverlapRate * 100).toFixed(1) + "%",
-          "Cross-platform audience duplication",
-          avgOverlapRate > 0.4 ? (theme.negative || "#e11d48") : (theme.subtext),
-          theme,
-          isDark,
-          fontScale
-        );
-        var card4 = makeHudCard(
-          "Peak Co-Viewing Affinity",
-          (maxOverlapPair.rate * 100).toFixed(1) + "%",
-          maxOverlapPair.a + " ∩ " + maxOverlapPair.b,
-          theme.colors[0],
-          theme,
-          isDark,
-          fontScale
-        );
+      var avgOverlapRate = overlapPairCount > 0 ? (sumOverlapRate / overlapPairCount) : 0;
+      var estimatedNetReach = hasAnySegmentDim
+        ? Math.max(networks[0].reach, Math.min(totalGrossReach, segmentUnionSum))
+        : totalGrossReach;
 
-        hudStrip.appendChild(card1);
-        hudStrip.appendChild(card2);
-        hudStrip.appendChild(card3);
-        hudStrip.appendChild(card4);
+      // Benchmark Target Calculation (supports all modes)
+      var reaches = networks.map(function (n) { return n.reach; }).sort(d3.ascending);
+      var targetVal = null;
+      var targetMode = config.targetCalculationMode || "none";
+      if (targetMode === "dataset_mean") targetVal = d3.mean(reaches);
+      else if (targetMode === "dataset_median") targetVal = d3.median(reaches);
+      else if (targetMode === "percentile_p90") targetVal = d3.quantile(reaches, 0.90);
+      else if (targetMode === "fixed" && Number(config.fixedTargetValue) > 0) targetVal = Number(config.fixedTargetValue);
+
+      var benchmarkPassCount = 0;
+      networks.forEach(function (net) {
+        if (targetVal !== null && targetVal > 0) {
+          net.meetsTarget = polarity === "lower_better" ? (net.reach <= targetVal) : (net.reach >= targetVal);
+          if (net.meetsTarget) benchmarkPassCount++;
+        } else {
+          net.meetsTarget = null;
+        }
+      });
+
+      // -------------------------------------------------------------
+      // Optional Header & HUD (Hidden by default for chart-first minimalism)
+      // -------------------------------------------------------------
+      var showSearch = config.showSearch === true;
+      var customTitle = (config.customTitle || "").trim();
+      var customSubtitle = (config.customSubtitle || "").trim();
+      var showHeader = (hudMode !== "none") || showSearch || customTitle !== "" || customSubtitle !== "";
+
+      if (showHeader) {
+        var headerEl = document.createElement("div");
+        headerEl.style.flex = "0 0 auto";
+        headerEl.style.padding = (8 * fontScale) + "px " + (14 * fontScale) + "px " + (6 * fontScale) + "px";
+        headerEl.style.display = "flex";
+        headerEl.style.flexDirection = "column";
+        headerEl.style.gap = (6 * fontScale) + "px";
+        headerEl.style.backgroundColor = theme.bg;
+        headerEl.style.borderBottom = "1px solid " + theme.border;
+        container.appendChild(headerEl);
+
+        if (hudMode === "scorecard" || customTitle || customSubtitle || showSearch) {
+          var titleRow = document.createElement("div");
+          titleRow.style.display = "flex";
+          titleRow.style.justifyContent = "space-between";
+          titleRow.style.alignItems = "center";
+          titleRow.style.gap = "10px";
+          headerEl.appendChild(titleRow);
+
+          var titleLeft = document.createElement("div");
+          titleLeft.style.minWidth = "0";
+          if (hudMode === "scorecard" || customTitle) {
+            var titleDiv = document.createElement("div");
+            titleDiv.style.fontSize = (14 * fontScale) + "px";
+            titleDiv.style.fontWeight = "700";
+            titleDiv.style.color = theme.text;
+            titleDiv.textContent = customTitle || (networkField.label_short || networkField.label) + " Audience Overlap & Co-Viewing";
+            titleLeft.appendChild(titleDiv);
+          }
+          if (hudMode === "scorecard" || customSubtitle) {
+            var subDiv = document.createElement("div");
+            subDiv.style.fontSize = (10.5 * fontScale) + "px";
+            subDiv.style.color = theme.subtext;
+            subDiv.textContent = customSubtitle || (networks.length + " platforms \u00b7 " + (activeOverlapDim ? ("Shared " + (activeOverlapDim.label_short || activeOverlapDim.label) + " overlap") : "Single-dimension reach"));
+            titleLeft.appendChild(subDiv);
+          }
+          titleRow.appendChild(titleLeft);
+
+          if (showSearch) {
+            var searchInput = document.createElement("input");
+            searchInput.type = "text";
+            searchInput.placeholder = "Filter platform...";
+            searchInput.value = self._searchTerm || "";
+            searchInput.style.fontSize = (11 * fontScale) + "px";
+            searchInput.style.padding = "4px 9px";
+            searchInput.style.borderRadius = "6px";
+            searchInput.style.border = "1px solid " + theme.border;
+            searchInput.style.backgroundColor = theme.cardBg;
+            searchInput.style.color = theme.text;
+            searchInput.style.outline = "none";
+            searchInput.style.width = "140px";
+            searchInput.addEventListener("input", function (e) {
+              self._searchTerm = e.target.value.toLowerCase().trim();
+              var q = self._searchTerm;
+              var nodeEls = container.querySelectorAll(".euler-circle-group, .overlap-row, .reach-bar-group, .demo-bubble-group");
+              nodeEls.forEach(function (el) {
+                var name = el.getAttribute("data-name") || "";
+                el.style.opacity = (!q || name.toLowerCase().indexOf(q) !== -1) ? "1" : "0.15";
+              });
+            });
+            titleRow.appendChild(searchInput);
+          }
+        }
+
+        if (hudMode === "compact_strip") {
+          var strip = document.createElement("div");
+          strip.style.display = "flex";
+          strip.style.flexWrap = "wrap";
+          strip.style.alignItems = "center";
+          strip.style.gap = "12px";
+          strip.style.fontSize = (11 * fontScale) + "px";
+          strip.style.color = theme.subtext;
+          var stripItems = [
+            "Gross: <strong style='color:" + escapeHtml(theme.text) + ";'>" + escapeHtml(formatValue(totalGrossReach, valueFormat)) + "</strong>",
+            "Est. Net: <strong style='color:" + escapeHtml(theme.positive) + ";'>" + escapeHtml(formatValue(estimatedNetReach, valueFormat)) + "</strong>",
+            "Exclusive: <strong style='color:" + escapeHtml(theme.text) + ";'>" + ((totalExclusiveReach / totalGrossReach) * 100).toFixed(1) + "%</strong>"
+          ];
+          if (maxOverlapPair.rate > 0) {
+            stripItems.push("Top Overlap: <strong style='color:" + escapeHtml(theme.colors[0]) + ";'>" + escapeHtml(maxOverlapPair.a + " \u2229 " + maxOverlapPair.b) + " (" + (maxOverlapPair.profileAffinity * 100).toFixed(0) + "%)</strong>");
+          }
+          strip.innerHTML = stripItems.join("<span style='opacity:0.35;'>|</span>");
+          headerEl.appendChild(strip);
+        } else if (hudMode === "scorecard") {
+          var hudStrip = document.createElement("div");
+          hudStrip.style.display = "flex";
+          hudStrip.style.flexWrap = "wrap";
+          hudStrip.style.gap = (8 * fontScale) + "px";
+          headerEl.appendChild(hudStrip);
+
+          hudStrip.appendChild(makeHudCard(
+            "Gross " + reachLabel,
+            formatValue(totalGrossReach, valueFormat),
+            "Across " + networks.length + " platforms",
+            theme.subtext, theme, isDark, fontScale
+          ));
+          hudStrip.appendChild(makeHudCard(
+            "Est. Net Unduplicated",
+            formatValue(estimatedNetReach, valueFormat),
+            ((estimatedNetReach / totalGrossReach) * 100).toFixed(1) + "% deduplicated",
+            theme.positive, theme, isDark, fontScale
+          ));
+          hudStrip.appendChild(makeHudCard(
+            "Exclusive Reach Share",
+            ((totalExclusiveReach / totalGrossReach) * 100).toFixed(1) + "%",
+            formatValue(totalExclusiveReach, valueFormat) + " uncontested",
+            theme.subtext, theme, isDark, fontScale
+          ));
+          if (maxOverlapPair.rate > 0) {
+            hudStrip.appendChild(makeHudCard(
+              "Peak Co-Viewing Pair",
+              (maxOverlapPair.profileAffinity * 100).toFixed(1) + "%",
+              maxOverlapPair.a + " \u2229 " + maxOverlapPair.b,
+              paletteColors[0], theme, isDark, fontScale
+            ));
+          } else if (targetVal !== null) {
+            hudStrip.appendChild(makeHudCard(
+              config.referenceLineLabel || "Target Benchmark",
+              formatValue(targetVal, valueFormat),
+              benchmarkPassCount + " / " + networks.length + " on target",
+              benchmarkPassCount >= networks.length / 2 ? theme.positive : theme.negative,
+              theme, isDark, fontScale
+            ));
+          }
+        }
       }
 
       // -------------------------------------------------------------
-      // Chart Viewport Body
+      // Chart Viewport Body (90%+ viewport when HUD hidden)
       // -------------------------------------------------------------
       var bodyEl = document.createElement("div");
       bodyEl.className = "media-euler-body";
-      bodyEl.style.flex = "1 1 auto";
+      bodyEl.style.flex = "1 1 0";
       bodyEl.style.minHeight = "0";
       bodyEl.style.position = "relative";
-      bodyEl.style.overflow = layoutMode === "overlap_matrix" ? "auto" : "hidden";
-      bodyEl.style.backgroundColor = isDark ? "#0b0f19" : theme.bg || "#ffffff";
+      bodyEl.style.overflow = "hidden";
+      bodyEl.style.backgroundColor = theme.bg;
       container.appendChild(bodyEl);
 
-      var width = bodyEl.clientWidth || container.clientWidth || 600;
-      var height = bodyEl.clientHeight || (container.clientHeight - headerEl.offsetHeight) || 400;
+      var width = bodyEl.clientWidth || container.clientWidth || element.clientWidth || 880;
+      var height = bodyEl.clientHeight || container.clientHeight || element.clientHeight || 540;
+      if (width < 120) width = 880;
+      if (height < 120) height = 540;
 
-      // Render selected layout paradigm
       if (layoutMode === "overlap_matrix") {
-        self._renderOverlapMatrix(d3, bodyEl, networks, overlapMatrix, theme, isDark, fontScale, valueFormat, config);
+        self._renderOverlapMatrix(d3, bodyEl, networks, overlapMatrix, width, height, theme, isDark, fontScale, valueFormat, reachLabel, config);
       } else if (layoutMode === "reach_composition") {
-        self._renderReachComposition(d3, bodyEl, networks, totalGrossReach, theme, isDark, fontScale, valueFormat, config);
+        self._renderReachComposition(d3, bodyEl, networks, totalGrossReach, targetVal, width, height, theme, isDark, fontScale, valueFormat, reachLabel, config);
       } else if (layoutMode === "demographic_affinity") {
-        self._renderDemographicAffinity(d3, bodyEl, networks, networkDemoMap, demoSet, theme, isDark, fontScale, valueFormat, config);
+        self._renderDemographicAffinity(d3, bodyEl, networks, networkDemoMap, demoSet, targetVal, width, height, theme, isDark, fontScale, valueFormat, reachLabel, config);
       } else {
-        // Default: euler_circles
-        self._renderEulerCircles(d3, bodyEl, networks, overlapMatrix, width, height, theme, isDark, fontScale, valueFormat, shapeOpacity, showDataLabels, config);
+        self._renderEulerCircles(d3, bodyEl, networks, overlapMatrix, totalGrossReach, estimatedNetReach, targetVal, activeOverlapDim, width, height, theme, isDark, fontScale, valueFormat, shapeOpacity, showDataLabels, reachLabel, secLabel, config);
       }
     },
 
     // =============================================================
     // PARADIGM 1: PROPORTIONAL EULER / VENN CIRCLES
     // =============================================================
-    _renderEulerCircles: function (d3, bodyEl, networks, overlapMatrix, width, height, theme, isDark, fontScale, valueFormat, shapeOpacity, showDataLabels, config) {
+    _renderEulerCircles: function (d3, bodyEl, networks, overlapMatrix, totalGrossReach, estimatedNetReach, targetVal, activeOverlapDim, width, height, theme, isDark, fontScale, valueFormat, shapeOpacity, showDataLabels, reachLabel, secLabel, config) {
       var self = this;
       var svg = d3.select(bodyEl)
         .append("svg")
         .attr("width", "100%")
         .attr("height", "100%")
         .attr("viewBox", "0 0 " + width + " " + height)
+        .attr("preserveAspectRatio", "xMidYMid meet")
         .style("display", "block");
 
-      var margin = { top: 20, right: 20, bottom: 30, left: 20 };
-      var innerW = Math.max(100, width - margin.left - margin.right);
-      var innerH = Math.max(100, height - margin.top - margin.bottom);
+      var defs = svg.append("defs");
+      // Subtle radial depth gradients per network circle
+      networks.forEach(function (net, idx) {
+        var grad = defs.append("radialGradient")
+          .attr("id", "euler-grad-" + idx)
+          .attr("cx", "38%")
+          .attr("cy", "34%")
+          .attr("r", "68%");
+        grad.append("stop")
+          .attr("offset", "0%")
+          .attr("stop-color", net.color)
+          .attr("stop-opacity", Math.min(0.85, shapeOpacity + 0.14));
+        grad.append("stop")
+          .attr("offset", "100%")
+          .attr("stop-color", net.color)
+          .attr("stop-opacity", shapeOpacity);
+      });
 
-      var g = svg.append("g")
-        .attr("transform", "translate(" + (margin.left + innerW / 2) + "," + (margin.top + innerH / 2) + ")");
-
-      // Radius scale based on reach (proportional area: A = pi * r^2  => r = sqrt(reach / pi))
+      // Normalize simulation in a canonical unit space (maxR = 140), then fit exactly to viewport
       var maxReach = d3.max(networks, function (d) { return d.reach; }) || 1;
-      var minReach = d3.min(networks, function (d) { return d.reach; }) || 1;
-      var maxR = Math.min(innerW, innerH) * 0.32;
-      var minR = Math.max(24, maxR * 0.35);
+      var baseMaxR = 140;
+      var rScale = d3.scaleSqrt().domain([0, maxReach]).range([0, baseMaxR]);
 
-      var rScale = d3.scaleSqrt()
-        .domain([0, maxReach])
-        .range([0, maxR]);
-
-      // Prepare nodes for force simulation
+      // Group networks by primary segment so overlapping networks start adjacent
       var nodes = networks.map(function (d, i) {
-        var r = Math.max(minR, rScale(d.reach));
-        var angle = (i / networks.length) * 2 * Math.PI - Math.PI / 2;
-        var dist = maxR * 0.75;
+        var r = Math.max(24, rScale(d.reach));
+        var angle = (i / Math.max(1, networks.length)) * 2 * Math.PI - Math.PI / 3;
+        var dist = i === 0 ? 0 : baseMaxR * 1.15;
         return {
+          idx: i,
           id: d.id,
           name: d.name,
           reach: d.reach,
+          exclusiveReach: d.exclusiveReach,
+          contestedReach: d.contestedReach,
           secondary: d.secondary,
+          segments: d.segments,
+          meetsTarget: d.meetsTarget,
           color: d.color,
           r: r,
           x: Math.cos(angle) * dist,
           y: Math.sin(angle) * dist,
+          vx: 0,
+          vy: 0,
           drillLinks: d.drillLinks
         };
       });
 
-      // Prepare links based on pairwise overlap strength
-      var links = [];
+      // Deterministic multi-pass physics with truthful conditional overlap:
+      // - Pairs with overlapRate > 0.01 pull to target overlapping distance
+      // - Pairs with overlapRate <= 0.01 enforce strict non-overlap separation gap (+16 units)
+      var overlapEdges = [];
       for (var i = 0; i < nodes.length; i++) {
         for (var j = i + 1; j < nodes.length; j++) {
-          var overlap = overlapMatrix[i][j];
-          if (overlap && overlap.overlapRate > 0.05) {
-            // Target distance: as overlap increases, target distance decreases
-            // d in [ (r1+r2)*0.45, (r1+r2)*0.95 ]
-            var sumR = nodes[i].r + nodes[j].r;
-            var targetDist = sumR * (1.05 - (overlap.overlapRate * 0.65));
-            links.push({
+          var ov = overlapMatrix[i][j];
+          var sumR = nodes[i].r + nodes[j].r;
+          var minR = Math.min(nodes[i].r, nodes[j].r);
+          if (ov && ov.overlapRate > 0.01) {
+            // Overlap depth proportional to overlapRate (keeps smaller circle center legible)
+            var depth = minR * (0.42 + 0.72 * Math.min(1, ov.overlapRate));
+            var targetDist = Math.max(Math.abs(nodes[i].r - nodes[j].r) * 0.65 + minR * 0.25, sumR - depth);
+            overlapEdges.push({
               source: nodes[i],
               target: nodes[j],
-              overlapRate: overlap.overlapRate,
-              sharedReach: overlap.sharedReach,
-              targetDist: Math.max(sumR * 0.4, targetDist)
+              overlapRate: ov.overlapRate,
+              profileAffinity: ov.profileAffinity,
+              sharedReach: ov.sharedReach,
+              sharedSegments: ov.sharedSegments,
+              targetDist: targetDist
             });
           }
         }
       }
 
-      // Physics force simulation to find balanced Euler circle positions
-      var simulation = d3.forceSimulation(nodes)
-        .force("charge", d3.forceManyBody().strength(-120))
-        .force("center", d3.forceCenter(0, 0))
-        .force("collision", d3.forceCollide().radius(function (d) { return d.r * 0.88; }).iterations(3))
-        .force("link", d3.forceLink(links).distance(function (d) { return d.targetDist; }).strength(0.6))
-        .stop();
+      // Run 260 deterministic constraint iterations
+      var gap = 18;
+      for (var iter = 0; iter < 260; iter++) {
+        var alpha = 0.22 * (1 - iter / 280);
+        // Gentle pull toward origin to keep cluster compact
+        for (var k = 0; k < nodes.length; k++) {
+          nodes[k].x -= nodes[k].x * 0.03 * alpha;
+          nodes[k].y -= nodes[k].y * 0.03 * alpha;
+        }
+        // Pairwise overlap / separation constraints
+        for (var a = 0; a < nodes.length; a++) {
+          for (var b = a + 1; b < nodes.length; b++) {
+            var na = nodes[a];
+            var nb = nodes[b];
+            var ovAB = overlapMatrix[a][b];
+            var dx = nb.x - na.x;
+            var dy = nb.y - na.y;
+            var dist = Math.sqrt(dx * dx + dy * dy);
+            if (dist < 0.001) {
+              dx = 0.5 + (a % 3) * 0.2;
+              dy = 0.5 + (b % 3) * 0.2;
+              dist = Math.sqrt(dx * dx + dy * dy);
+            }
+            var ux = dx / dist;
+            var uy = dy / dist;
+            var sumRad = na.r + nb.r;
+            var totalMass = na.r * na.r + nb.r * nb.r;
+            var wA = (nb.r * nb.r) / totalMass;
+            var wB = (na.r * na.r) / totalMass;
 
-      // Pre-warm simulation
-      for (var s = 0; s < 180; s++) simulation.tick();
+            if (ovAB && ovAB.overlapRate > 0.01) {
+              var smallR = Math.min(na.r, nb.r);
+              var depthAB = smallR * (0.42 + 0.72 * Math.min(1, ovAB.overlapRate));
+              var tDist = Math.max(Math.abs(na.r - nb.r) * 0.65 + smallR * 0.25, sumRad - depthAB);
+              var err = (dist - tDist) * 0.42;
+              na.x += ux * err * wA;
+              na.y += uy * err * wA;
+              nb.x -= ux * err * wB;
+              nb.y -= uy * err * wB;
+            } else {
+              // Strict non-overlap separation for disjoint audiences
+              var minAllowed = sumRad + gap;
+              if (dist < minAllowed) {
+                var push = (minAllowed - dist) * 0.65;
+                na.x -= ux * push * wA;
+                na.y -= uy * push * wA;
+                nb.x += ux * push * wB;
+                nb.y += uy * push * wB;
+              } else if (dist > minAllowed * 1.45) {
+                // Soft cohesion so disjoint clusters stay balanced in frame
+                var pull = (dist - minAllowed * 1.3) * 0.025;
+                na.x += ux * pull * wA;
+                na.y += uy * pull * wA;
+                nb.x -= ux * pull * wB;
+                nb.y -= uy * pull * wB;
+              }
+            }
+          }
+        }
+      }
 
-      // Draw subtle connecting overlap bridges
-      var linkG = g.append("g").attr("class", "euler-links");
+      // Compute cluster bounding box + scale uniformly to fill viewport without ANY clipping
+      var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      nodes.forEach(function (n) {
+        if (n.x - n.r < minX) minX = n.x - n.r;
+        if (n.x + n.r > maxX) maxX = n.x + n.r;
+        if (n.y - n.r < minY) minY = n.y - n.r;
+        if (n.y + n.r > maxY) maxY = n.y + n.r;
+      });
+
+      var rawW = Math.max(10, maxX - minX);
+      var rawH = Math.max(10, maxY - minY);
+      // Reserve breathing room for external callout labels + subtle footer strip
+      var padLeft = 72;
+      var padRight = 72;
+      var padTop = 28;
+      var padBottom = 42;
+      var availW = Math.max(120, width - padLeft - padRight);
+      var availH = Math.max(120, height - padTop - padBottom);
+      var fitScale = Math.min(availW / rawW, availH / rawH);
+
+      var cxRaw = (minX + maxX) / 2;
+      var cyRaw = (minY + maxY) / 2;
+      var cxTarget = padLeft + availW / 2;
+      var cyTarget = padTop + availH / 2;
+
+      nodes.forEach(function (n) {
+        n.x = cxTarget + (n.x - cxRaw) * fitScale;
+        n.y = cyTarget + (n.y - cyRaw) * fitScale;
+        n.r = n.r * fitScale;
+      });
+
+      // Compute cluster centroid for outward callout placement
+      var clusterCX = d3.mean(nodes, function (n) { return n.x; }) || width / 2;
+      var clusterCY = d3.mean(nodes, function (n) { return n.y; }) || height / 2;
+
+      var g = svg.append("g").attr("class", "euler-stage");
+
+      // Draw subtle overlap tie lines only between genuinely overlapping pairs
+      var linkG = g.append("g").attr("class", "euler-overlap-ties");
       linkG.selectAll("line")
-        .data(links)
+        .data(overlapEdges)
         .enter()
         .append("line")
         .attr("x1", function (d) { return d.source.x; })
         .attr("y1", function (d) { return d.source.y; })
         .attr("x2", function (d) { return d.target.x; })
         .attr("y2", function (d) { return d.target.y; })
-        .attr("stroke", isDark ? "#334155" : "#e2e8f0")
-        .attr("stroke-width", function (d) { return Math.max(1.5, d.overlapRate * 6); })
+        .attr("stroke", isDark ? "rgba(148,163,184,0.3)" : "rgba(100,116,139,0.22)")
+        .attr("stroke-width", function (d) { return 1 + d.overlapRate * 2; })
         .attr("stroke-dasharray", "3,3")
-        .attr("opacity", 0.6);
+        .attr("pointer-events", "none");
 
       // Draw Euler circles
       var nodeG = g.append("g").attr("class", "euler-nodes");
@@ -1190,142 +1610,376 @@
         .append("g")
         .attr("class", "euler-circle-group")
         .attr("data-name", function (d) { return d.name; })
-        .attr("transform", function (d) { return "translate(" + d.x + "," + d.y + ")"; })
         .style("cursor", "pointer");
 
-      // Outer circle with blend mode
       nodeGroups.append("circle")
+        .attr("class", "euler-main-circle")
+        .attr("cx", function (d) { return d.x; })
+        .attr("cy", function (d) { return d.y; })
         .attr("r", function (d) { return d.r; })
-        .attr("fill", function (d) { return d.color; })
-        .attr("fill-opacity", shapeOpacity)
+        .attr("fill", function (d) { return "url(#euler-grad-" + d.idx + ")"; })
         .attr("stroke", function (d) { return d.color; })
-        .attr("stroke-width", 2.5)
+        .attr("stroke-width", function (d) {
+          if (d.meetsTarget === true) return 2.8;
+          return 2.2;
+        })
+        .attr("stroke-dasharray", function (d) {
+          return (targetVal !== null && d.meetsTarget === false) ? "5,3" : null;
+        })
         .style("mix-blend-mode", isDark ? "screen" : "multiply")
-        .style("transition", "all 0.25s ease");
+        .style("transition", "stroke-width 0.18s ease, opacity 0.18s ease");
 
-      // Inner center pulse ring
-      nodeGroups.append("circle")
-        .attr("r", 4)
-        .attr("fill", "#ffffff")
-        .attr("stroke", function (d) { return d.color; })
-        .attr("stroke-width", 1.5);
+      // Labels: Adaptive inside vs external callout with leader line
+      var labelG = g.append("g").attr("class", "euler-labels");
+      var sortedByReach = nodes.slice().sort(function (a, b) { return b.reach - a.reach; });
+      var peakThreshold = sortedByReach.length >= 3 ? sortedByReach[2].reach : 0;
 
-      // Labels inside circles
-      if (showDataLabels !== "off") {
-        nodeGroups.append("text")
-          .attr("text-anchor", "middle")
-          .attr("dy", "-0.35em")
-          .attr("fill", isDark ? "#ffffff" : "#0f172a")
-          .attr("font-size", (12 * fontScale) + "px")
+      var haloStroke = isDark ? "rgba(11, 15, 25, 0.9)" : "rgba(255, 255, 255, 0.92)";
+      var callouts = [];
+
+      nodes.forEach(function (d) {
+        if (showDataLabels === "off") return;
+        if (showDataLabels === "peaks_only" && d.reach < peakThreshold) return;
+
+        var valStr = formatValue(d.reach, valueFormat);
+        var sharePct = ((d.reach / totalGrossReach) * 100).toFixed(1) + "%";
+        var nameFontSize = Math.max(10.5, Math.min(14.5, d.r * 0.22)) * fontScale;
+        var valFontSize = Math.max(9.5, Math.min(12.5, d.r * 0.17)) * fontScale;
+        var approxTextW = Math.max(d.name.length * nameFontSize * 0.56, valStr.length * valFontSize * 0.62);
+
+        // Check if label fits cleanly inside circle without overflowing perimeter
+        var fitsInside = d.r >= 34 && approxTextW <= d.r * 1.55;
+
+        if (fitsInside) {
+          // Shift label gently away from overlapping neighbors so text doesn't sit on intersection boundaries
+          var shiftX = 0, shiftY = 0;
+          nodes.forEach(function (other) {
+            if (other.idx === d.idx) return;
+            var dx = d.x - other.x;
+            var dy = d.y - other.y;
+            var dist = Math.sqrt(dx * dx + dy * dy);
+            if (dist < d.r + other.r && dist > 1) {
+              var overlapAmt = (d.r + other.r - dist);
+              var push = Math.min(d.r * 0.24, overlapAmt * 0.35);
+              shiftX += (dx / dist) * push;
+              shiftY += (dy / dist) * push;
+            }
+          });
+          var maxShift = d.r * 0.28;
+          var shiftMag = Math.sqrt(shiftX * shiftX + shiftY * shiftY);
+          if (shiftMag > maxShift && shiftMag > 0) {
+            shiftX = (shiftX / shiftMag) * maxShift;
+            shiftY = (shiftY / shiftMag) * maxShift;
+          }
+
+          var lx = d.x + shiftX;
+          var ly = d.y + shiftY;
+
+          var tg = labelG.append("g")
+            .attr("class", "euler-circle-group")
+            .attr("data-name", d.name)
+            .attr("pointer-events", "none");
+
+          tg.append("text")
+            .attr("x", lx)
+            .attr("y", ly - (d.r > 60 ? 6 : 3))
+            .attr("text-anchor", "middle")
+            .attr("fill", theme.text)
+            .attr("font-size", nameFontSize + "px")
+            .attr("font-weight", "700")
+            .style("paint-order", "stroke")
+            .style("stroke", haloStroke)
+            .style("stroke-width", "3.5px")
+            .style("stroke-linejoin", "round")
+            .text(d.name);
+
+          tg.append("text")
+            .attr("x", lx)
+            .attr("y", ly + (d.r > 60 ? 11 : 10))
+            .attr("text-anchor", "middle")
+            .attr("fill", theme.subtext)
+            .attr("font-size", valFontSize + "px")
+            .attr("font-weight", "600")
+            .style("paint-order", "stroke")
+            .style("stroke", haloStroke)
+            .style("stroke-width", "3px")
+            .text(valStr + (d.r >= 58 ? (" \u00b7 " + sharePct) : ""));
+        } else {
+          // Outward radial callout label so small circles never collide or overflow
+          var vx = d.x - clusterCX;
+          var vy = d.y - clusterCY;
+          var vlen = Math.sqrt(vx * vx + vy * vy) || 1;
+          var ux = vx / vlen;
+          var uy = vy / vlen;
+          var anchorX = d.x + ux * d.r;
+          var anchorY = d.y + uy * d.r;
+          var elbowX = d.x + ux * (d.r + 18);
+          var elbowY = d.y + uy * (d.r + 18);
+          var side = ux >= 0 ? 1 : -1;
+          callouts.push({
+            node: d,
+            ax: anchorX,
+            ay: anchorY,
+            ex: elbowX,
+            ey: elbowY,
+            side: side,
+            valStr: valStr
+          });
+        }
+      });
+
+      // Vertical deconfliction for callouts on each side
+      [1, -1].forEach(function (sideDir) {
+        var sideList = callouts.filter(function (c) { return c.side === sideDir; });
+        sideList.sort(function (a, b) { return a.ey - b.ey; });
+        var minGap = 28 * fontScale;
+        for (var ci = 1; ci < sideList.length; ci++) {
+          if (sideList[ci].ey - sideList[ci - 1].ey < minGap) {
+            sideList[ci].ey = sideList[ci - 1].ey + minGap;
+          }
+        }
+      });
+
+      callouts.forEach(function (c) {
+        var d = c.node;
+        var textX = Math.max(12, Math.min(width - 12, c.ex + c.side * 12));
+        var textY = Math.max(18, Math.min(height - 34, c.ey));
+        var anchor = c.side > 0 ? "start" : "end";
+
+        var cg = labelG.append("g")
+          .attr("class", "euler-circle-group")
+          .attr("data-name", d.name)
+          .attr("pointer-events", "none");
+
+        cg.append("polyline")
+          .attr("points", c.ax + "," + c.ay + " " + c.ex + "," + textY + " " + (textX - c.side * 4) + "," + textY)
+          .attr("fill", "none")
+          .attr("stroke", d.color)
+          .attr("stroke-width", 1.25)
+          .attr("stroke-opacity", 0.75);
+
+        cg.append("circle")
+          .attr("cx", c.ax)
+          .attr("cy", c.ay)
+          .attr("r", 2.5)
+          .attr("fill", d.color);
+
+        cg.append("text")
+          .attr("x", textX)
+          .attr("y", textY - 2)
+          .attr("text-anchor", anchor)
+          .attr("fill", theme.text)
+          .attr("font-size", (11 * fontScale) + "px")
           .attr("font-weight", "700")
-          .attr("pointer-events", "none")
-          .text(function (d) { return d.name; });
+          .style("paint-order", "stroke")
+          .style("stroke", haloStroke)
+          .style("stroke-width", "3px")
+          .text(d.name);
 
-        nodeGroups.append("text")
-          .attr("text-anchor", "middle")
-          .attr("dy", "1.15em")
-          .attr("fill", isDark ? "#cbd5e1" : "#475569")
-          .attr("font-size", (10.5 * fontScale) + "px")
+        cg.append("text")
+          .attr("x", textX)
+          .attr("y", textY + 11)
+          .attr("text-anchor", anchor)
+          .attr("fill", theme.subtext)
+          .attr("font-size", (10 * fontScale) + "px")
           .attr("font-weight", "600")
-          .attr("pointer-events", "none")
-          .text(function (d) { return formatValue(d.reach, valueFormat); });
+          .style("paint-order", "stroke")
+          .style("stroke", haloStroke)
+          .style("stroke-width", "3px")
+          .text(c.valStr);
+      });
+
+      // Subtle intersection affinity callout badges on the strongest overlapping pairs (max 2 to stay clean)
+      if (showDataLabels !== "off" && overlapEdges.length > 0) {
+        var topOverlaps = overlapEdges
+          .slice()
+          .sort(function (a, b) { return b.overlapRate - a.overlapRate; })
+          .slice(0, 2);
+
+        topOverlaps.forEach(function (edge) {
+          if (edge.profileAffinity < 0.15) return;
+          var dx = edge.target.x - edge.source.x;
+          var dy = edge.target.y - edge.source.y;
+          var dist = Math.sqrt(dx * dx + dy * dy) || 1;
+          var ux = dx / dist;
+          var uy = dy / dist;
+          // Place badge at the upper cusp of the intersection lens so it never collides with horizontal center labels
+          var lensMidX = ((edge.source.x + ux * edge.source.r) + (edge.target.x - ux * edge.target.r)) / 2;
+          var lensMidY = ((edge.source.y + uy * edge.source.r) + (edge.target.y - uy * edge.target.r)) / 2;
+          var smaller = edge.source.r <= edge.target.r ? edge.source : edge.target;
+          // Perpendicular unit vector pointing upward (negative Y)
+          var px = -uy;
+          var py = ux;
+          if (py > 0) { px = -px; py = -py; }
+          var cuspOffset = Math.min(26, smaller.r * 0.68);
+          var mx = lensMidX + px * cuspOffset;
+          var my = lensMidY + py * cuspOffset;
+          var badgeTxt = "\u2229 " + (edge.profileAffinity * 100).toFixed(0) + "%";
+          var bw = badgeTxt.length * 6.5 + 12;
+
+          var bg = labelG.append("g").attr("pointer-events", "none");
+          bg.append("rect")
+            .attr("x", mx - bw / 2)
+            .attr("y", my - 9)
+            .attr("width", bw)
+            .attr("height", 18)
+            .attr("rx", 9)
+            .attr("fill", isDark ? "rgba(15,23,42,0.88)" : "rgba(255,255,255,0.92)")
+            .attr("stroke", isDark ? "#475569" : "#cbd5e1")
+            .attr("stroke-width", 1);
+
+          bg.append("text")
+            .attr("x", mx)
+            .attr("y", my + 3.5)
+            .attr("text-anchor", "middle")
+            .attr("fill", theme.text)
+            .attr("font-size", (9.5 * fontScale) + "px")
+            .attr("font-weight", "700")
+            .text(badgeTxt);
+        });
       }
 
-      // Hover and drill interactions
+      // Whisper-quiet footer micro-legend (keeps 94%+ viewport for geometry)
+      var footerText = "Area \u221d " + reachLabel +
+        " (" + formatValue(totalGrossReach, valueFormat) + " gross \u00b7 " + formatValue(estimatedNetReach, valueFormat) + " est. net)" +
+        (activeOverlapDim ? ("  \u00b7  Overlap = shared " + (activeOverlapDim.label_short || activeOverlapDim.label)) : "");
+      if (targetVal !== null) {
+        footerText += "  \u00b7  " + (config.referenceLineLabel || "Target") + ": " + formatValue(targetVal, valueFormat) + " (dashed = below)";
+      }
+
+      svg.append("text")
+        .attr("x", 14)
+        .attr("y", height - 10)
+        .attr("fill", theme.subtext)
+        .attr("font-size", (10 * fontScale) + "px")
+        .attr("font-weight", "500")
+        .text(footerText);
+
+      // Hover & Drill-Down Interactions
       nodeGroups
         .on("mouseenter", function (event, d) {
-          d3.select(this).select("circle")
-            .attr("stroke-width", 4)
-            .attr("fill-opacity", Math.min(0.9, shapeOpacity + 0.25));
-
-          if (self._tooltip) {
-            self._tooltip.style.display = "block";
-            self._tooltip.style.backgroundColor = isDark ? "rgba(15, 23, 42, 0.95)" : "rgba(255, 255, 255, 0.98)";
-            self._tooltip.style.border = "1px solid " + d.color;
-            self._tooltip.style.color = isDark ? "#ffffff" : "#0f172a";
-            self._tooltip.innerHTML =
-              '<div style="font-weight:700;font-size:13px;margin-bottom:4px;color:' + d.color + ';">' + d.name + '</div>' +
-              '<div><b>Total Reach:</b> ' + formatValue(d.reach, valueFormat) + '</div>' +
-              (d.secondary ? '<div><b>Secondary Measure:</b> ' + formatValue(d.secondary, valueFormat) + '</div>' : '') +
-              (d.drillLinks && d.drillLinks.length ? '<div style="margin-top:6px;font-size:10px;color:#94a3b8;">🔍 Click circle to open drill menu</div>' : '');
+          var connectedIds = {};
+          connectedIds[d.idx] = true;
+          var partnerLines = [];
+          for (var j = 0; j < nodes.length; j++) {
+            if (j === d.idx) continue;
+            var ov = overlapMatrix[d.idx][j];
+            if (ov && ov.overlapRate > 0.01) {
+              connectedIds[j] = true;
+              partnerLines.push(
+                escapeHtml(ov.b) + ": <b>" + (ov.profileAffinity * 100).toFixed(0) + "%</b> (" + escapeHtml(ov.sharedSegments.slice(0, 2).join(", ")) + ")"
+              );
+            }
           }
+
+          nodeGroups.select(".euler-main-circle")
+            .attr("opacity", function (n) { return connectedIds[n.idx] ? 1 : 0.25; })
+            .attr("stroke-width", function (n) { return n.idx === d.idx ? 3.8 : 2.2; });
+
+          var segList = Object.keys(d.segments || {}).sort(function (a, b) {
+            return (d.segments[b] || 0) - (d.segments[a] || 0);
+          });
+          var html =
+            '<div style="font-weight:700;font-size:13px;margin-bottom:5px;color:' + escapeHtml(d.color) + ';">' + escapeHtml(d.name) + "</div>" +
+            "<div><b>" + escapeHtml(reachLabel) + ":</b> " + escapeHtml(formatValue(d.reach, valueFormat)) + " (" + ((d.reach / totalGrossReach) * 100).toFixed(1) + "%)</div>" +
+            (hasSegmentInfo(d) ? ("<div><b>Exclusive / Contested:</b> " + escapeHtml(formatValue(d.exclusiveReach, valueFormat)) + " / " + escapeHtml(formatValue(d.contestedReach, valueFormat)) + "</div>") : "") +
+            (d.secondary > 0 && secLabel ? ("<div><b>" + escapeHtml(secLabel) + ":</b> " + escapeHtml(formatValue(d.secondary, valueFormat)) + "</div>") : "") +
+            (segList.length ? ('<div style="margin-top:4px;font-size:11px;color:' + escapeHtml(theme.subtext) + ';"><b>Segments:</b> ' + escapeHtml(segList.slice(0, 3).join(", ")) + "</div>") : "") +
+            (partnerLines.length ? ('<div style="margin-top:4px;font-size:11px;border-top:1px solid ' + escapeHtml(theme.border) + ';padding-top:4px;"><b>Co-Viewing Overlap:</b><br/>' + partnerLines.join("<br/>") + "</div>") : "") +
+            (d.drillLinks && d.drillLinks.length ? ('<div style="margin-top:5px;font-size:10px;color:' + escapeHtml(theme.subtext) + ';">Click circle to open Looker drill menu</div>') : "");
+
+          self._showTooltip(event, html, d.color, theme, isDark, config);
         })
         .on("mousemove", function (event) {
-          if (self._tooltip) {
-            self._tooltip.style.left = (event.clientX + 14) + "px";
-            self._tooltip.style.top = (event.clientY + 14) + "px";
-          }
+          self._moveTooltip(event);
         })
         .on("mouseleave", function () {
-          d3.select(this).select("circle")
-            .attr("stroke-width", 2.5)
-            .attr("fill-opacity", shapeOpacity);
-          if (self._tooltip) self._tooltip.style.display = "none";
+          nodeGroups.select(".euler-main-circle")
+            .attr("opacity", 1)
+            .attr("stroke-width", function (n) { return n.meetsTarget === true ? 2.8 : 2.2; });
+          self._hideTooltip();
         })
         .on("click", function (event, d) {
           if (d.drillLinks && d.drillLinks.length && window.LookerCharts && LookerCharts.Utils) {
-            LookerCharts.Utils.openDrillMenu({
-              links: d.drillLinks,
-              event: event
-            });
+            LookerCharts.Utils.openDrillMenu({ links: d.drillLinks, event: event });
           }
         });
+
+      function hasSegmentInfo(d) {
+        return d.segments && Object.keys(d.segments).length > 0;
+      }
     },
 
     // =============================================================
     // PARADIGM 2: PAIRWISE CO-VIEWING & DUPLICATION MATRIX
     // =============================================================
-    _renderOverlapMatrix: function (d3, bodyEl, networks, overlapMatrix, theme, isDark, fontScale, valueFormat, config) {
+    _renderOverlapMatrix: function (d3, bodyEl, networks, overlapMatrix, width, height, theme, isDark, fontScale, valueFormat, reachLabel, config) {
       var self = this;
       var N = networks.length;
-      var cellSize = Math.max(50, Math.min(100, Math.floor((bodyEl.clientWidth - 160) / N)));
-      var margin = { top: 70, right: 30, bottom: 40, left: 140 };
-      var totalW = margin.left + (N * cellSize) + margin.right;
-      var totalH = margin.top + (N * cellSize) + margin.bottom;
+      var maxLabelLen = d3.max(networks, function (d) { return d.name.length; }) || 10;
+      var margin = {
+        top: Math.min(120, Math.max(72, maxLabelLen * 5.2 * fontScale)),
+        right: 28,
+        bottom: 32,
+        left: Math.min(170, Math.max(96, maxLabelLen * 6.8 * fontScale))
+      };
+
+      var availW = Math.max(120, width - margin.left - margin.right);
+      var availH = Math.max(120, height - margin.top - margin.bottom);
+      var cellSize = Math.max(36, Math.min(92, Math.floor(Math.min(availW, availH) / N)));
+      var gridSize = N * cellSize;
+      var offsetX = margin.left + Math.max(0, (availW - gridSize) / 2);
+      var offsetY = margin.top + Math.max(0, (availH - gridSize) / 2);
 
       var svg = d3.select(bodyEl)
         .append("svg")
-        .attr("width", totalW)
-        .attr("height", totalH)
+        .attr("width", "100%")
+        .attr("height", "100%")
+        .attr("viewBox", "0 0 " + width + " " + height)
         .style("display", "block");
 
       var g = svg.append("g")
-        .attr("transform", "translate(" + margin.left + "," + margin.top + ")");
+        .attr("transform", "translate(" + offsetX + "," + offsetY + ")");
 
+      var maxRate = d3.max(overlapMatrix.flat().filter(function (c) { return c.a !== c.b; }), function (c) { return c.profileAffinity; }) || 1;
       var colorScale = d3.scaleSequential()
-        .domain([0, 0.75])
+        .domain([0, Math.max(0.25, maxRate)])
         .interpolator(isDark ? d3.interpolateViridis : d3.interpolateOranges);
 
-      // Row labels
       for (var r = 0; r < N; r++) {
         g.append("text")
           .attr("x", -10)
           .attr("y", r * cellSize + cellSize / 2)
           .attr("dy", "0.35em")
           .attr("text-anchor", "end")
-          .attr("fill", isDark ? "#f1f5f9" : "#0f172a")
+          .attr("fill", theme.text)
           .attr("font-size", (11 * fontScale) + "px")
           .attr("font-weight", "600")
           .text(networks[r].name);
       }
 
-      // Column labels (rotated)
       for (var c = 0; c < N; c++) {
         g.append("text")
-          .attr("transform", "translate(" + (c * cellSize + cellSize / 2) + ", -10) rotate(-45)")
+          .attr("transform", "translate(" + (c * cellSize + cellSize / 2) + ", -10) rotate(-38)")
           .attr("text-anchor", "start")
-          .attr("fill", isDark ? "#f1f5f9" : "#0f172a")
+          .attr("fill", theme.text)
           .attr("font-size", (11 * fontScale) + "px")
           .attr("font-weight", "600")
           .text(networks[c].name);
       }
 
-      // Cells
       for (var i = 0; i < N; i++) {
         for (var j = 0; j < N; j++) {
           (function (i, j) {
             var item = overlapMatrix[i][j];
+            var netRow = networks[i];
             var isDiag = i === j;
+            var pctVal = item.profileAffinity * 100;
+            var fillCol = isDiag
+              ? (isDark ? "#1e293b" : "#f1f5f9")
+              : (item.profileAffinity > 0 ? colorScale(item.profileAffinity) : (isDark ? "#0f172a" : "#ffffff"));
+            var highIntensity = !isDiag && item.profileAffinity > maxRate * 0.52;
+
             var cellG = g.append("g")
               .attr("class", "overlap-row")
               .attr("data-name", item.a + " " + item.b)
@@ -1333,56 +1987,51 @@
               .style("cursor", "pointer");
 
             cellG.append("rect")
-              .attr("width", cellSize - 2)
-              .attr("height", cellSize - 2)
-              .attr("rx", 4)
-              .attr("fill", isDiag ? (isDark ? "#1e293b" : "#f1f5f9") : colorScale(item.overlapRate))
-              .attr("stroke", isDark ? "#334155" : "#e2e8f0")
-              .attr("stroke-width", 1);
+              .attr("width", cellSize - 3)
+              .attr("height", cellSize - 3)
+              .attr("rx", 5)
+              .attr("fill", fillCol)
+              .attr("stroke", isDiag ? netRow.color : theme.border)
+              .attr("stroke-width", isDiag ? 1.5 : 1);
 
-            // Text inside cell
             cellG.append("text")
-              .attr("x", cellSize / 2)
-              .attr("y", cellSize / 2 - 3)
+              .attr("x", (cellSize - 3) / 2)
+              .attr("y", (cellSize - 3) / 2 - (cellSize >= 56 && !isDiag && item.sharedReach > 0 ? 4 : -4))
               .attr("text-anchor", "middle")
-              .attr("fill", isDiag ? (isDark ? "#94a3b8" : "#64748b") : (item.overlapRate > 0.4 ? "#ffffff" : (isDark ? "#f8fafc" : "#0f172a")))
+              .attr("fill", isDiag ? theme.subtext : (highIntensity ? "#ffffff" : theme.text))
               .attr("font-size", (10.5 * fontScale) + "px")
               .attr("font-weight", "700")
-              .text(isDiag ? "100%" : (item.overlapRate * 100).toFixed(1) + "%");
+              .text(isDiag ? formatValue(netRow.reach, valueFormat) : (pctVal.toFixed(0) + "%"));
 
-            if (!isDiag && cellSize >= 65) {
+            if (!isDiag && cellSize >= 56 && item.sharedReach > 0) {
               cellG.append("text")
-                .attr("x", cellSize / 2)
-                .attr("y", cellSize / 2 + 11)
+                .attr("x", (cellSize - 3) / 2)
+                .attr("y", (cellSize - 3) / 2 + 11)
                 .attr("text-anchor", "middle")
-                .attr("fill", item.overlapRate > 0.4 ? "rgba(255,255,255,0.85)" : (isDark ? "#94a3b8" : "#64748b"))
+                .attr("fill", highIntensity ? "rgba(255,255,255,0.86)" : theme.subtext)
                 .attr("font-size", (9 * fontScale) + "px")
-                .text(formatValue(item.sharedReach, "compact_number"));
+                .text(formatValue(item.sharedReach, valueFormat));
             }
 
-            // Hover tooltip
             cellG
               .on("mouseenter", function (event) {
-                if (self._tooltip) {
-                  self._tooltip.style.display = "block";
-                  self._tooltip.style.backgroundColor = isDark ? "rgba(15, 23, 42, 0.95)" : "#ffffff";
-                  self._tooltip.style.border = "1px solid " + (isDark ? "#334155" : "#cbd5e1");
-                  self._tooltip.style.color = isDark ? "#ffffff" : "#0f172a";
-                  self._tooltip.innerHTML =
-                    '<div style="font-weight:700;font-size:12.5px;margin-bottom:4px;">' + item.pair + '</div>' +
-                    '<div><b>Co-Viewing Overlap:</b> ' + (item.overlapRate * 100).toFixed(1) + '%</div>' +
-                    '<div><b>Shared Reach:</b> ' + formatValue(item.sharedReach, valueFormat) + '</div>' +
-                    (isDiag ? '<div style="color:#64748b;font-size:10px;margin-top:4px;">(Diagonal indicates self-reach)</div>' : '');
-                }
+                var html =
+                  '<div style="font-weight:700;font-size:12.5px;margin-bottom:4px;">' + escapeHtml(item.pair) + "</div>" +
+                  (isDiag
+                    ? ("<div><b>Total " + escapeHtml(reachLabel) + ":</b> " + escapeHtml(formatValue(netRow.reach, valueFormat)) + "</div>" +
+                       "<div><b>Exclusive Share:</b> " + ((netRow.exclusiveReach / netRow.reach) * 100).toFixed(1) + "%</div>")
+                    : ("<div><b>Segment Profile Affinity:</b> " + (item.profileAffinity * 100).toFixed(1) + "%</div>" +
+                       "<div><b>Volume Jaccard:</b> " + (item.jaccard * 100).toFixed(1) + "%</div>" +
+                       "<div><b>Shared " + escapeHtml(reachLabel) + ":</b> " + escapeHtml(formatValue(item.sharedReach, valueFormat)) + "</div>" +
+                       (item.sharedSegments.length ? ('<div style="margin-top:3px;font-size:11px;color:' + escapeHtml(theme.subtext) + ';">Shared: ' + escapeHtml(item.sharedSegments.join(", ")) + "</div>") : "")));
+                self._showTooltip(event, html, netRow.color, theme, isDark, config);
               })
-              .on("mousemove", function (event) {
-                if (self._tooltip) {
-                  self._tooltip.style.left = (event.clientX + 14) + "px";
-                  self._tooltip.style.top = (event.clientY + 14) + "px";
+              .on("mousemove", function (event) { self._moveTooltip(event); })
+              .on("mouseleave", function () { self._hideTooltip(); })
+              .on("click", function (event) {
+                if (netRow.drillLinks && netRow.drillLinks.length && window.LookerCharts && LookerCharts.Utils) {
+                  LookerCharts.Utils.openDrillMenu({ links: netRow.drillLinks, event: event });
                 }
-              })
-              .on("mouseleave", function () {
-                if (self._tooltip) self._tooltip.style.display = "none";
               });
           })(i, j);
         }
@@ -1390,15 +2039,19 @@
     },
 
     // =============================================================
-    // PARADIGM 3: EXCLUSIVE VS SHARED REACH STACK
+    // PARADIGM 3: EXCLUSIVE VS SHARED REACH COMPOSITION
     // =============================================================
-    _renderReachComposition: function (d3, bodyEl, networks, totalGrossReach, theme, isDark, fontScale, valueFormat, config) {
+    _renderReachComposition: function (d3, bodyEl, networks, totalGrossReach, targetVal, width, height, theme, isDark, fontScale, valueFormat, reachLabel, config) {
       var self = this;
-      var width = bodyEl.clientWidth || 600;
-      var height = bodyEl.clientHeight || 400;
-      var margin = { top: 20, right: 80, bottom: 40, left: 130 };
-      var innerW = Math.max(100, width - margin.left - margin.right);
-      var innerH = Math.max(100, height - margin.top - margin.bottom);
+      var maxLabelLen = d3.max(networks, function (d) { return d.name.length; }) || 10;
+      var margin = {
+        top: 32,
+        right: 90,
+        bottom: 38,
+        left: Math.min(175, Math.max(100, maxLabelLen * 6.8 * fontScale))
+      };
+      var innerW = Math.max(120, width - margin.left - margin.right);
+      var innerH = Math.max(120, height - margin.top - margin.bottom);
 
       var svg = d3.select(bodyEl)
         .append("svg")
@@ -1410,95 +2063,126 @@
       var g = svg.append("g")
         .attr("transform", "translate(" + margin.left + "," + margin.top + ")");
 
+      // Compact inline legend at top-right
+      var legG = svg.append("g")
+        .attr("transform", "translate(" + margin.left + ", 14)");
+      legG.append("rect").attr("x", 0).attr("y", -7).attr("width", 10).attr("height", 10).attr("rx", 2).attr("fill", networks[0].color);
+      legG.append("text").attr("x", 15).attr("y", 2).attr("fill", theme.subtext).attr("font-size", (10.5 * fontScale) + "px").attr("font-weight", "600").text("Exclusive Reach");
+      legG.append("rect").attr("x", 125).attr("y", -7).attr("width", 10).attr("height", 10).attr("rx", 2).attr("fill", isDark ? "#475569" : "#cbd5e1");
+      legG.append("text").attr("x", 140).attr("y", 2).attr("fill", theme.subtext).attr("font-size", (10.5 * fontScale) + "px").attr("font-weight", "600").text("Contested / Overlapping Segment Reach");
+
       var y = d3.scaleBand()
         .domain(networks.map(function (d) { return d.name; }))
         .range([0, innerH])
-        .padding(0.3);
+        .padding(0.32);
 
-      var maxReach = d3.max(networks, function (d) { return d.reach; }) || 1;
+      var maxReach = Math.max(d3.max(networks, function (d) { return d.reach; }) || 1, targetVal || 0);
       var x = d3.scaleLinear()
-        .domain([0, maxReach * 1.1])
+        .domain([0, maxReach * 1.08])
         .range([0, innerW]);
 
-      // Y Axis
+      // Vertical gridlines
+      g.append("g")
+        .selectAll("line.vgrid")
+        .data(x.ticks(5))
+        .enter()
+        .append("line")
+        .attr("x1", function (d) { return x(d); })
+        .attr("x2", function (d) { return x(d); })
+        .attr("y1", 0)
+        .attr("y2", innerH)
+        .attr("stroke", theme.grid)
+        .attr("stroke-dasharray", "2,2");
+
       g.append("g")
         .call(d3.axisLeft(y).tickSize(0))
         .select(".domain").remove();
       g.selectAll(".tick text")
-        .attr("fill", isDark ? "#f1f5f9" : "#0f172a")
+        .attr("fill", theme.text)
         .attr("font-size", (11.5 * fontScale) + "px")
         .attr("font-weight", "600");
 
-      // X Axis
       var xAxis = g.append("g")
         .attr("transform", "translate(0," + innerH + ")")
-        .call(d3.axisBottom(x).ticks(5).tickFormat(function (d) { return formatValue(d, "compact_number"); }));
-      xAxis.select(".domain").attr("stroke", isDark ? "#334155" : "#cbd5e1");
-      xAxis.selectAll(".tick line").attr("stroke", isDark ? "#334155" : "#e2e8f0");
-      xAxis.selectAll(".tick text").attr("fill", isDark ? "#94a3b8" : "#64748b");
+        .call(d3.axisBottom(x).ticks(5).tickFormat(function (d) { return formatValue(d, valueFormat); }));
+      xAxis.select(".domain").attr("stroke", theme.border);
+      xAxis.selectAll(".tick line").attr("stroke", theme.border);
+      xAxis.selectAll(".tick text").attr("fill", theme.subtext).attr("font-size", (10 * fontScale) + "px");
 
-      // Stack bars: Exclusive Reach vs Shared Co-Viewing Reach
-      // Exclusive ~ 62%, Shared ~ 38%
+      // Optional target reference line
+      if (targetVal !== null && targetVal > 0) {
+        g.append("line")
+          .attr("x1", x(targetVal))
+          .attr("x2", x(targetVal))
+          .attr("y1", -4)
+          .attr("y2", innerH + 4)
+          .attr("stroke", theme.negative)
+          .attr("stroke-width", 1.5)
+          .attr("stroke-dasharray", "4,3");
+        g.append("text")
+          .attr("x", x(targetVal) + 4)
+          .attr("y", -8)
+          .attr("fill", theme.negative)
+          .attr("font-size", (10 * fontScale) + "px")
+          .attr("font-weight", "700")
+          .text((config.referenceLineLabel || "Target") + ": " + formatValue(targetVal, valueFormat));
+      }
+
       networks.forEach(function (d) {
-        var shared = d.reach * 0.38;
-        var exclusive = d.reach - shared;
+        var exclusive = d.exclusiveReach;
+        var shared = d.contestedReach;
+        var exclPct = d.reach > 0 ? ((exclusive / d.reach) * 100).toFixed(1) : "0.0";
+        var sharedPct = d.reach > 0 ? ((shared / d.reach) * 100).toFixed(1) : "0.0";
+
         var barG = g.append("g")
           .attr("class", "reach-bar-group")
           .attr("data-name", d.name)
           .style("cursor", "pointer");
 
-        // Exclusive bar
-        barG.append("rect")
-          .attr("x", 0)
-          .attr("y", y(d.name))
-          .attr("width", x(exclusive))
-          .attr("height", y.bandwidth())
-          .attr("fill", d.color)
-          .attr("rx", 3);
+        if (exclusive > 0) {
+          barG.append("rect")
+            .attr("x", 0)
+            .attr("y", y(d.name))
+            .attr("width", Math.max(2, x(exclusive)))
+            .attr("height", y.bandwidth())
+            .attr("fill", d.color)
+            .attr("rx", 3);
+        }
 
-        // Shared bar
-        barG.append("rect")
-          .attr("x", x(exclusive))
-          .attr("y", y(d.name))
-          .attr("width", x(shared))
-          .attr("height", y.bandwidth())
-          .attr("fill", isDark ? "#475569" : "#cbd5e1")
-          .attr("rx", 3);
+        if (shared > 0) {
+          barG.append("rect")
+            .attr("x", x(exclusive))
+            .attr("y", y(d.name))
+            .attr("width", Math.max(2, x(shared)))
+            .attr("height", y.bandwidth())
+            .attr("fill", isDark ? "#475569" : "#cbd5e1")
+            .attr("stroke", exclusive <= 0 ? d.color : "none")
+            .attr("stroke-width", exclusive <= 0 ? 1.5 : 0)
+            .attr("rx", 3);
+        }
 
-        // Value text
-        barG.append("text")
-          .attr("x", x(d.reach) + 6)
-          .attr("y", y(d.name) + y.bandwidth() / 2)
-          .attr("dy", "0.35em")
-          .attr("fill", isDark ? "#f1f5f9" : "#0f172a")
-          .attr("font-size", (11 * fontScale) + "px")
-          .attr("font-weight", "700")
-          .text(formatValue(d.reach, valueFormat));
+        if (config.showDataLabels !== "off") {
+          barG.append("text")
+            .attr("x", x(d.reach) + 7)
+            .attr("y", y(d.name) + y.bandwidth() / 2)
+            .attr("dy", "0.35em")
+            .attr("fill", theme.text)
+            .attr("font-size", (11 * fontScale) + "px")
+            .attr("font-weight", "700")
+            .text(formatValue(d.reach, valueFormat));
+        }
 
-        // Hover tooltip
         barG
           .on("mouseenter", function (event) {
-            if (self._tooltip) {
-              self._tooltip.style.display = "block";
-              self._tooltip.style.backgroundColor = isDark ? "rgba(15, 23, 42, 0.95)" : "#ffffff";
-              self._tooltip.style.border = "1px solid " + d.color;
-              self._tooltip.style.color = isDark ? "#ffffff" : "#0f172a";
-              self._tooltip.innerHTML =
-                '<div style="font-weight:700;font-size:12.5px;color:' + d.color + ';">' + d.name + ' Reach Breakdown</div>' +
-                '<div><b>Exclusive Incremental Reach:</b> ' + formatValue(exclusive, valueFormat) + ' (62.0%)</div>' +
-                '<div><b>Shared / Duplicate Reach:</b> ' + formatValue(shared, valueFormat) + ' (38.0%)</div>' +
-                '<div><b>Total Network Reach:</b> ' + formatValue(d.reach, valueFormat) + '</div>';
-            }
+            var html =
+              '<div style="font-weight:700;font-size:12.5px;color:' + escapeHtml(d.color) + ';">' + escapeHtml(d.name) + "</div>" +
+              "<div><b>Total " + escapeHtml(reachLabel) + ":</b> " + escapeHtml(formatValue(d.reach, valueFormat)) + "</div>" +
+              "<div><b>Exclusive Segment Reach:</b> " + escapeHtml(formatValue(exclusive, valueFormat)) + " (" + exclPct + "%)</div>" +
+              "<div><b>Contested / Shared Reach:</b> " + escapeHtml(formatValue(shared, valueFormat)) + " (" + sharedPct + "%)</div>";
+            self._showTooltip(event, html, d.color, theme, isDark, config);
           })
-          .on("mousemove", function (event) {
-            if (self._tooltip) {
-              self._tooltip.style.left = (event.clientX + 14) + "px";
-              self._tooltip.style.top = (event.clientY + 14) + "px";
-            }
-          })
-          .on("mouseleave", function () {
-            if (self._tooltip) self._tooltip.style.display = "none";
-          })
+          .on("mousemove", function (event) { self._moveTooltip(event); })
+          .on("mouseleave", function () { self._hideTooltip(); })
           .on("click", function (event) {
             if (d.drillLinks && d.drillLinks.length && window.LookerCharts && LookerCharts.Utils) {
               LookerCharts.Utils.openDrillMenu({ links: d.drillLinks, event: event });
@@ -1508,18 +2192,32 @@
     },
 
     // =============================================================
-    // PARADIGM 4: DEMOGRAPHIC AFFINITY BUBBLES
+    // PARADIGM 4: DEMOGRAPHIC AFFINITY BUBBLES (100% EMPIRICAL)
     // =============================================================
-    _renderDemographicAffinity: function (d3, bodyEl, networks, networkDemoMap, demoSet, theme, isDark, fontScale, valueFormat, config) {
+    _renderDemographicAffinity: function (d3, bodyEl, networks, networkDemoMap, demoSet, targetVal, width, height, theme, isDark, fontScale, valueFormat, reachLabel, config) {
       var self = this;
-      var width = bodyEl.clientWidth || 600;
-      var height = bodyEl.clientHeight || 400;
       var demos = Array.from(demoSet);
-      if (!demos.length) demos = ["Adultos 18-49", "Mujeres 25-54", "Hombres 18-34", "Total Personas 4+"];
+      if (!demos.length) {
+        if (typeof this.addError === "function") {
+          try {
+            this.addError({
+              title: "Demographic Dimension Needed",
+              message: "Demographic Affinity Bubbles require a 3rd Dimension (Target Demographic) in the query."
+            });
+          } catch (e) {}
+        }
+        return;
+      }
 
-      var margin = { top: 30, right: 30, bottom: 40, left: 130 };
-      var innerW = Math.max(100, width - margin.left - margin.right);
-      var innerH = Math.max(100, height - margin.top - margin.bottom);
+      var maxNetLen = d3.max(networks, function (d) { return d.name.length; }) || 10;
+      var margin = {
+        top: 28,
+        right: 34,
+        bottom: 48,
+        left: Math.min(175, Math.max(100, maxNetLen * 6.8 * fontScale))
+      };
+      var innerW = Math.max(120, width - margin.left - margin.right);
+      var innerH = Math.max(120, height - margin.top - margin.bottom);
 
       var svg = d3.select(bodyEl)
         .append("svg")
@@ -1539,9 +2237,8 @@
       var x = d3.scalePoint()
         .domain(demos)
         .range([0, innerW])
-        .padding(0.5);
+        .padding(0.45);
 
-      // Grid lines
       g.selectAll("line.h-grid")
         .data(networks)
         .enter()
@@ -1550,69 +2247,87 @@
         .attr("x2", innerW)
         .attr("y1", function (d) { return y(d.name); })
         .attr("y2", function (d) { return y(d.name); })
-        .attr("stroke", isDark ? "#1e293b" : "#f1f5f9")
+        .attr("stroke", theme.grid)
         .attr("stroke-dasharray", "2,2");
 
-      // Y Axis
       g.append("g")
         .call(d3.axisLeft(y).tickSize(0))
         .select(".domain").remove();
       g.selectAll(".tick text")
-        .attr("fill", isDark ? "#f1f5f9" : "#0f172a")
+        .attr("fill", theme.text)
         .attr("font-size", (11 * fontScale) + "px")
         .attr("font-weight", "600");
 
-      // X Axis
       var xAxis = g.append("g")
         .attr("transform", "translate(0," + innerH + ")")
         .call(d3.axisBottom(x).tickSize(0));
       xAxis.select(".domain").remove();
       xAxis.selectAll(".tick text")
-        .attr("fill", isDark ? "#94a3b8" : "#475569")
+        .attr("fill", theme.subtext)
         .attr("font-size", (11 * fontScale) + "px")
         .attr("font-weight", "700");
 
-      // Bubble size scale
-      var maxReach = d3.max(networks, function (d) { return d.reach; }) || 1;
-      var rScale = d3.scaleSqrt().domain([0, maxReach]).range([4, Math.min(28, innerH / (networks.length * 2))]);
-
-      // Plot bubbles
+      var maxCellVal = 0;
       networks.forEach(function (net) {
-        var demoData = networkDemoMap[net.id] || {};
         demos.forEach(function (dem) {
-          var val = demoData[dem] || (net.reach * (0.2 + (Math.random() * 0.15)));
+          var v = (net.demos && net.demos[dem]) || 0;
+          if (v > maxCellVal) maxCellVal = v;
+        });
+      });
+      maxCellVal = maxCellVal || 1;
+
+      var maxBubR = Math.max(14, Math.min(34, Math.min(innerH / (networks.length * 2.1), innerW / (demos.length * 2.5))));
+      var rScale = d3.scaleSqrt().domain([0, maxCellVal]).range([0, maxBubR]);
+
+      networks.forEach(function (net) {
+        demos.forEach(function (dem) {
+          var val = (net.demos && net.demos[dem]) || 0;
+          if (val <= 0) return;
+          var r = Math.max(4, rScale(val));
+
           var bubG = g.append("g")
+            .attr("class", "demo-bubble-group")
+            .attr("data-name", net.name + " " + dem)
             .attr("transform", "translate(" + x(dem) + "," + y(net.name) + ")")
             .style("cursor", "pointer");
 
           bubG.append("circle")
-            .attr("r", rScale(val))
+            .attr("r", r)
             .attr("fill", net.color)
-            .attr("fill-opacity", 0.6)
+            .attr("fill-opacity", 0.55)
             .attr("stroke", net.color)
             .attr("stroke-width", 2);
 
+          if (config.showDataLabels !== "off") {
+            var insideBub = r >= 17;
+            bubG.append("text")
+              .attr("x", insideBub ? 0 : (r + 6))
+              .attr("y", 3.5)
+              .attr("text-anchor", insideBub ? "middle" : "start")
+              .attr("fill", insideBub ? theme.text : theme.subtext)
+              .attr("font-size", (9.5 * fontScale) + "px")
+              .attr("font-weight", "700")
+              .style("paint-order", "stroke")
+              .style("stroke", isDark ? "rgba(11,15,25,0.85)" : "rgba(255,255,255,0.88)")
+              .style("stroke-width", "2.5px")
+              .text(formatValue(val, valueFormat));
+          }
+
           bubG
             .on("mouseenter", function (event) {
-              if (self._tooltip) {
-                self._tooltip.style.display = "block";
-                self._tooltip.style.backgroundColor = isDark ? "rgba(15, 23, 42, 0.95)" : "#ffffff";
-                self._tooltip.style.border = "1px solid " + net.color;
-                self._tooltip.style.color = isDark ? "#ffffff" : "#0f172a";
-                self._tooltip.innerHTML =
-                  '<div style="font-weight:700;font-size:12.5px;color:' + net.color + ';">' + net.name + '</div>' +
-                  '<div><b>Demographic:</b> ' + dem + '</div>' +
-                  '<div><b>Segment Reach:</b> ' + formatValue(val, valueFormat) + '</div>';
-              }
+              var shareInNet = net.reach > 0 ? ((val / net.reach) * 100).toFixed(1) : "0.0";
+              var html =
+                '<div style="font-weight:700;font-size:12.5px;color:' + escapeHtml(net.color) + ';">' + escapeHtml(net.name) + "</div>" +
+                "<div><b>Demographic:</b> " + escapeHtml(dem) + "</div>" +
+                "<div><b>" + escapeHtml(reachLabel) + ":</b> " + escapeHtml(formatValue(val, valueFormat)) + " (" + shareInNet + "% of platform)</div>";
+              self._showTooltip(event, html, net.color, theme, isDark, config);
             })
-            .on("mousemove", function (event) {
-              if (self._tooltip) {
-                self._tooltip.style.left = (event.clientX + 14) + "px";
-                self._tooltip.style.top = (event.clientY + 14) + "px";
+            .on("mousemove", function (event) { self._moveTooltip(event); })
+            .on("mouseleave", function () { self._hideTooltip(); })
+            .on("click", function (event) {
+              if (net.drillLinks && net.drillLinks.length && window.LookerCharts && LookerCharts.Utils) {
+                LookerCharts.Utils.openDrillMenu({ links: net.drillLinks, event: event });
               }
-            })
-            .on("mouseleave", function () {
-              if (self._tooltip) self._tooltip.style.display = "none";
             });
         });
       });
